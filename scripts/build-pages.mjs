@@ -1,7 +1,7 @@
 /*
  * Puts together what GitHub Pages serves, into _site/:
  *   /           the landing
- *   /academy/   the academy cabinet in demo mode
+ *   /academy/   the demo of the academy app: it runs in the visitor's browser and needs no server
  * Run: SITE_URL=https://<user>.github.io/<repo>/ node scripts/build-pages.mjs   (the workflow passes the address)
  */
 import { execFileSync } from 'node:child_process';
@@ -11,11 +11,11 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = join(ROOT, '_site');
-const run = (script) => execFileSync(process.execPath, [join(ROOT, script)], { stdio: 'inherit' });
+const run = (script, ...args) => execFileSync(process.execPath, [join(ROOT, script), ...args], { stdio: 'inherit' });
 
 run('landing/build.mjs');
-run('academy/build.mjs');
+run('academy/build.mjs', '--demo');
 await rm(OUT, { recursive: true, force: true });
 await cp(join(ROOT, 'landing', 'dist'), OUT, { recursive: true });
-await cp(join(ROOT, 'academy', 'dist'), join(OUT, 'academy'), { recursive: true });
+await cp(join(ROOT, 'academy', 'dist-demo'), join(OUT, 'academy'), { recursive: true });
 console.log('pages built:', OUT);

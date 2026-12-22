@@ -5,7 +5,10 @@ node_modules/
 landing/dist/
 landing/dist-artifact/
 academy/dist/
-academy/dist-artifact/
+academy/dist-demo/
+
+# the academy server's database and uploads
+academy/data/
 
 # built by scripts/build-pages.mjs
 _site/

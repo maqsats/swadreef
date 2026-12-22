@@ -15,8 +15,19 @@ concurrency:
 
 jobs:
   test:
+    name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: landing
+            run: npm run landing:test
+          - part: academy
+            run: npm run academy:test
+          - part: site
+            run: npm test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -25,16 +36,24 @@ jobs:
           cache: npm
       - run: npm ci
       # The runner image ships with Google Chrome, which is what the tests drive
-      - name: Landing
-        run: npm run landing:test
-      - name: Academy
-        run: npm run academy:test
-      - name: Full site
-        run: npm test
+      - run: ${{ matrix.run }}
+
+  # The academy app as it runs in production: the image builds, starts on an empty disk and answers
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t academy .
+      - run: |
+          docker run -d --name academy -p 8775:8775 academy
+          for i in $(seq 20); do curl -fsS http://127.0.0.1:8775/healthz && break; sleep 0.5; done
+          curl -fsS http://127.0.0.1:8775/ | grep -q 'Swadreef Academy'
+          docker logs academy | grep -q '#/join/'
 
   pages:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: test
+    needs: [test, image]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

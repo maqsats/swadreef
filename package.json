@@ -2,7 +2,7 @@
   "name": "swadreef-site",
   "private": true,
   "type": "module",
-  "description": "Swadreef Academy: the full site (site/, static, no build step), the landing (landing/, built to static HTML) and the demo cabinet (academy/, built to static files).",
+  "description": "Swadreef Academy: the full site (site/, static, no build step), the landing (landing/, built to static HTML) and the academy app for teachers and students (academy/, a Node server with SQLite; its demo runs in the browser alone).",
   "scripts": {
     "serve": "python3 -m http.server 8771 --bind 127.0.0.1 --directory site",
     "test": "node tests/smoke.mjs && node --test tests/e2e.test.mjs",
@@ -10,15 +10,21 @@
     "landing:artifact": "node landing/build.mjs --artifact",
     "landing:serve": "python3 -m http.server 8773 --bind 127.0.0.1 --directory landing/dist",
     "landing:test": "node landing/build.mjs && node --test tests/landing.test.mjs",
-    "academy:build": "node academy/build.mjs",
-    "academy:artifact": "node academy/build.mjs --artifact",
-    "academy:serve": "python3 -m http.server 8774 --bind 127.0.0.1 --directory academy/dist",
-    "academy:test": "node academy/build.mjs && node --test tests/academy.test.mjs",
-    "format": "prettier --write \"site/**/*.{js,css,html}\" \"landing/*.mjs\" \"landing/src/**/*.{js,css}\" \"academy/*.mjs\" \"academy/src/**/*.{js,css}\" \"tests/*.mjs\" README.md"
+    "academy:build": "node academy/build.mjs && node academy/build.mjs --demo",
+    "academy:start": "node academy/server/index.mjs",
+    "academy:demo": "node academy/build.mjs && node academy/server/index.mjs --demo",
+    "academy:test": "npm run academy:build && node --test --test-timeout=90000 \"tests/academy-*.test.mjs\"",
+    "format": "prettier --write \"site/**/*.{js,css,html}\" \"landing/*.mjs\" \"landing/src/**/*.{js,css}\" \"academy/**/*.{js,mjs,css}\" \"!academy/dist*/**\" \"tests/*.mjs\" README.md"
   },
   "devDependencies": {
+    "@fontsource-variable/onest": "5.3.2",
+    "@fontsource/amiri": "5.3.1",
+    "@sqlite.org/sqlite-wasm": "^3.55.0-build1",
     "axe-core": "^4.14.1",
+    "esbuild": "^0.28.2",
+    "htm": "^3.1.1",
     "playwright-core": "^1.49.0",
+    "preact": "^11.3.0",
     "prettier": "^3.4.0"
   }
 }

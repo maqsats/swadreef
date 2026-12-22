@@ -1,0 +1,10 @@
+*
+!package.json
+!package-lock.json
+!site
+!landing
+!academy
+**/dist
+**/dist-*
+academy/data
+**/.DS_Store

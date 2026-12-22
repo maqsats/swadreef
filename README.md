@@ -29,7 +29,8 @@ site/            the website: serve this folder as is
   front.json, mouth.json   3D model geometry
   cabinet.json     encrypted student records
 landing/         the landing, a separate one-page product (see below)
-tests/           smoke.mjs, e2e.test.mjs, a11y.mjs, landing.test.mjs (headless Chrome through playwright-core)
+academy/         the academy app for teachers and students (see below)
+tests/           smoke.mjs, e2e.test.mjs, a11y.mjs, landing.test.mjs, academy-*.test.mjs (headless Chrome through playwright-core)
 original/        the single-file version this was rebuilt from, kept for reference
 brand/           logo work: final/ is the logo kit (PNG), renders/ and the numbered SVGs are the earlier options
 ```
@@ -114,12 +115,49 @@ Prices, phone, free time slots, reviews, programmes and FAQ are shared with the 
 links, language alternates and the link preview are built from it. The page works without JavaScript: every
 button is a real link and the request button opens WhatsApp with a greeting.
 
-## The demo cabinet
+## Academy app
 
-`academy/` is a separate product: a demo cabinet for students and teachers, meant for its own address (for example academy.swadreef.com). It reuses the landing's look and the full site's 3D mouth viewer.
+`academy/` is a separate product: the cabinet of the academy for teachers and students, meant for its own address
+(for example academy.swadreef.com). A Node server with SQLite, no other services and no runtime dependencies.
 
-- `npm run academy:build` builds `academy/dist` (static files, any host works).
-- `npm run academy:serve` serves it on http://127.0.0.1:8774.
-- `npm run academy:test` builds and runs `tests/academy.test.mjs`.
+What it does: the teacher adds a student and sends her a personal link; the student chooses a password, sees her lessons,
+does homework and records her reading; the teacher listens, marks moments, answers in text or voice. Plus the schedule,
+groups, attendance, paid lessons, the reading passport, files, and the 3D mouth viewer. Russian and Kazakh.
 
-It has no server: people and records are invented (`academy/src/data.js`) and changes are kept in the visitor's browser. A real cabinet needs sign-in, a database, file and audio upload, and the lesson link.
+```
+academy/
+  core/       the rules and the database: every request is answered here (runs in Node and, for the demo, in the browser)
+  server/     the web server: cookies, uploads, the built app, commands
+  src/        the screens (Preact + htm, text as t('русский', 'қазақша') pairs)
+  demo/       answers the same requests inside the browser on SQLite WebAssembly, for GitHub Pages
+  build.mjs   makes dist/ (the app) and, with --demo, dist-demo/
+```
+
+```bash
+npm run academy:demo   # the app with invented people in a throwaway database, http://localhost:8775
+npm run academy:test   # rules, server, both roles in a browser, looks and accessibility, the demo
+```
+
+### Running it for real
+
+It needs one small machine with a disk that is kept (GitHub Pages cannot run it, it shows only the demo).
+
+```bash
+docker build -t academy .
+docker run -d --restart unless-stopped -p 127.0.0.1:8775:8775 -v academy:/data \
+  -e BASE_URL=https://academy.example.com -e TRUST_PROXY=1 academy
+docker logs <container>   # the first start prints a link: open it to create the head teacher's account
+```
+
+Without Docker: Node 24 or newer, `npm ci && npm run academy:build && npm run academy:start`. Put a reverse proxy with HTTPS in
+front (Caddy, nginx): browsers allow the microphone only over HTTPS. nginx needs `client_max_body_size 26m`.
+
+| Variable      | Default                 | Meaning                                                                    |
+| ------------- | ----------------------- | -------------------------------------------------------------------------- |
+| `BASE_URL`    | `http://localhost:8775` | the public address; with https the session cookie becomes secure           |
+| `DATA_DIR`    | `academy/data`          | the database and the recordings                                            |
+| `PORT`/`HOST` | `8775` / `127.0.0.1`    | where it listens                                                           |
+| `TRUST_PROXY` | off                     | `1` when a proxy in front sets `X-Forwarded-For` (limits on sign-in tries) |
+
+- Backup: `node academy/server/index.mjs backup copy.db` while it runs, and copy `DATA_DIR/files` too.
+- A teacher forgot her password: `node academy/server/index.mjs link <her phone or email>` prints a new link.

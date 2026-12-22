@@ -9,6 +9,7 @@ import {
   DAY,
   dayName,
   dayOf,
+  daysText,
   daysTo,
   HOUR,
   html,
@@ -133,10 +134,16 @@ const Move = ({ s, l, onClose }) => {
   `;
 };
 
-/** Day and time, with a word about another lesson that overlaps. */
-const When = ({ form, s, except }) => {
-  const at = form.v.day && form.v.time ? atTime(form.v.day, form.v.time) : NaN;
+/** What stands in the way of a lesson at this time: another lesson, or a break; or ''. */
+const busy = (s, at, except) => {
   const clash = s.lessons.find((x) => x.id !== except && x.status === 'planned' && Math.abs(x.starts_at - at) < LESSON);
+  if (clash) return `${lessonName(s, clash)}, ${time(clash.starts_at)}`;
+  return s.breaks.some((b) => b.first <= dayOf(at) && dayOf(at) <= b.last) ? t('каникулы', 'демалыс') : '';
+};
+
+/** Day and time, with a word about what is there already. */
+const When = ({ form, s, except }) => {
+  const taken = form.v.day && form.v.time && busy(s, atTime(form.v.day, form.v.time), except);
   return html`
     <div class="two">
       <${Input} form=${form} name="day" label=${t('День', 'Күні')} type="date" required />
@@ -144,11 +151,9 @@ const When = ({ form, s, except }) => {
     </div>
     ${form.error?.field === 'starts_at' && html`<p class="error" role="alert">${form.error.text}</p>`}
     ${
-      clash &&
+      taken &&
       form.error?.field !== 'starts_at' &&
-      html`<p class="note warn">
-      ${t(`В это время уже есть урок: ${lessonName(s, clash)}, ${time(clash.starts_at)}.`, `Бұл уақытта сабақ бар: ${lessonName(s, clash)}, ${time(clash.starts_at)}.`)}
-    </p>`
+      html`<p class="note warn">${t(`Это время занято: ${taken}.`, `Бұл уақыт бос емес: ${taken}.`)}</p>`
     }
   `;
 };
@@ -158,8 +163,8 @@ const Wishes = ({ s, l, onDone = () => {} }) => {
   const p = l.people.find((x) => x.wishes.length);
   const move = async (at) => {
     const ok = await change(
-      'PATCH',
-      `/lessons/${l.id}`,
+      'POST',
+      `/lessons/${l.id}/accept`,
       { starts_at: at },
       { done: t(`Урок перенесён: ${dateShort(at)}, ${time(at)}`, `Сабақ ауыстырылды: ${dateShort(at)}, ${time(at)}`) },
     );
@@ -169,18 +174,19 @@ const Wishes = ({ s, l, onDone = () => {} }) => {
     <div class="wishes">
       <div class="actions">
         ${p.wishes.map((at) => {
-          const clash = s.lessons.find((x) => x.id !== l.id && x.status === 'planned' && Math.abs(x.starts_at - at) < LESSON);
+          const taken = busy(s, at, l.id);
           const past = at < clock();
-          return html`<${Action} key=${at} class=${'btn sm' + (clash ? ' glassy' : '')} icon="check" disabled=${past} run=${() => move(at)}>
-            ${cap(dayName(at))}, ${time(at)}${past ? t(' (прошло)', ' (өтіп кетті)') : clash ? t(` (занято: ${lessonName(s, clash)})`, ` (бос емес: ${lessonName(s, clash)})`) : ''}
+          return html`<${Action} key=${at} class=${'btn sm' + (taken ? ' glassy' : '')} icon="check" disabled=${past} run=${() => move(at)}>
+            ${cap(dayName(at))}, ${time(at)}${past ? t(' (прошло)', ' (өтіп кетті)') : taken ? t(` (занято: ${taken})`, ` (бос емес: ${taken})`) : ''}
           <//>`;
         })}
-        <${Action} class="btn sm glassy" run=${async () => (await change('POST', `/lessons/${l.id}/refuse`, undefined, { done: t('Ученица увидит, что время не подошло.', 'Шәкірт уақыттың сай келмегенін көреді.') })) && onDone()}>${t('Не подходит', 'Сай келмейді')}<//>
+        <${Action} class="btn sm glassy" run=${async () => (await change('POST', `/lessons/${l.id}/refuse`, { wishes: p.wishes }, { done: t('Ученица увидит, что время не подошло.', 'Шәкірт уақыттың сай келмегенін көреді.') })) && onDone()}>${t('Не подходит', 'Сай келмейді')}<//>
       </div>
     </div>
   `;
 };
-const asked = (l) => l.status === 'planned' && l.starts_at > clock() - DAY && l.people.some((p) => p.wishes.length);
+/* the request waits for an answer while the lesson, or one of the times she has named, is still ahead */
+const asked = (l) => l.status === 'planned' && l.people.some((p) => p.wishes.length && Math.max(l.starts_at, ...p.wishes) > clock());
 
 export const LessonDialog = ({ id, onClose, mode: first = 'look' }) => {
   const s = useApp();
@@ -305,7 +311,9 @@ const LessonRow = ({ s, l, onOpen, onFinish }) => {
               l.status === 'done'
                 ? l.topic || t('Урок прошёл', 'Сабақ өтті')
                 : l.status === 'cancelled'
-                  ? t('Отменён', 'Болмайды')
+                  ? l.holiday
+                    ? t('Каникулы', 'Демалыс')
+                    : t('Отменён', 'Болмайды')
                   : c?.kind === 'group'
                     ? `${members(s, l).length} ${plural(members(s, l).length, 'ученица', 'ученицы', 'учениц', 'шәкірт')}`
                     : t('Индивидуально', 'Жеке')
@@ -530,13 +538,15 @@ const Add = ({ s, day, onClose }) => {
 
 /** Days without lessons: everything between two dates is cancelled at once, and the students read about it. */
 const Breaks = ({ s, onClose }) => {
-  const words = (first, last) =>
-    first && last
-      ? t(
-          `С ${dateShort(startOf(first))} по ${dateShort(startOf(last))} каникулы, уроков не будет. Читайте дома понемногу каждый день.`,
-          `${dateShort(startOf(first))} - ${dateShort(startOf(last))} аралығында демалыс, сабақ болмайды. Үйде күн сайын аздап оқыңыз.`,
-        )
-      : '';
+  const words = (first, last) => {
+    if (!first || !last) return '';
+    const [from, to] = [first, last].map((d) => dateShort(startOf(d)));
+    if (first === last) return t(`${from} выходной, урока не будет.`, `${from} демалыс, сабақ болмайды.`);
+    return t(
+      `С ${from} по ${to} каникулы, уроков не будет. Читайте дома понемногу каждый день.`,
+      `${from} - ${to} аралығында демалыс, сабақ болмайды. Үйде күн сайын аздап оқыңыз.`,
+    );
+  };
   /* a week from tomorrow, or from the end of the last break */
   const start = Math.max(clock(), ...s.breaks.map((b) => startOf(b.last))) + DAY;
   const first = dayOf(start);
@@ -544,7 +554,10 @@ const Breaks = ({ s, onClose }) => {
   const form = useForm({ first, last, text: words(first, last) }, async (v, fail) => {
     const out = await change('POST', '/breaks', v, { onError: fail });
     if (!out) return;
-    toast(t(`Каникулы объявлены. Отменено уроков: ${out.cancelled}`, `Демалыс жарияланды. Болмайтын сабақ саны: ${out.cancelled}`));
+    toast(
+      t('Каникулы объявлены.', 'Демалыс жарияланды.') +
+        (out.cancelled ? t(` Отменено уроков: ${out.cancelled}`, ` Болмайтын сабақ саны: ${out.cancelled}`) : ''),
+    );
     onClose();
   });
   /* the announcement follows the dates until she writes her own */
@@ -557,6 +570,13 @@ const Breaks = ({ s, onClose }) => {
   const off = s.lessons.filter(
     (l) => l.status === 'planned' && l.starts_at > clock() && dayOf(l.starts_at) >= from && dayOf(l.starts_at) <= to,
   ).length;
+  /* the lessons are made five weeks ahead: those of a later day are not there to be counted yet */
+  const later = to > dayOf(clock() + 34 * DAY);
+  const count = off
+    ? t(`Отменится уроков: ${off}. С пакетов они не спишутся.`, `Болмайтын сабақ: ${off}. Олар пакеттен шегерілмейді.`)
+    : later
+      ? ''
+      : t('В эти дни уроков нет.', 'Бұл күндері сабақ жоқ.');
   return html`
     <${Dialog} title=${t('Каникулы', 'Демалыс')} onClose=${onClose}>
       ${
@@ -565,7 +585,7 @@ const Breaks = ({ s, onClose }) => {
         ${s.breaks.map(
           (b) => html`
             <li key=${b.id}>
-              <span class="history-text strong"><${Icon} name="sun" />${dateShort(startOf(b.first))} - ${dateShort(startOf(b.last))}</span>
+              <span class="history-text strong"><${Icon} name="sun" />${daysText(b.first, b.last)}</span>
               <${Action}
                 class="link"
                 run=${async () => {
@@ -587,8 +607,8 @@ const Breaks = ({ s, onClose }) => {
           <${Input} form=${form} name="first" label=${t('Первый день', 'Бірінші күні')} type="date" min=${dayOf(clock())} onInput=${pick('first')} />
           <${Input} form=${form} name="last" label=${t('Последний день', 'Соңғы күні')} type="date" min=${from} onInput=${pick('last')} />
         </div>
-        <p class="note">${off ? t(`Отменится уроков: ${off}. С пакетов они не спишутся.`, `Болмайтын сабақ: ${off}. Олар пакеттен шегерілмейді.`) : t('В эти дни уроков нет.', 'Бұл күндері сабақ жоқ.')}</p>
-        <${Area} form=${form} name="text" label=${t('Объявление ученицам', 'Шәкірттерге хабарландыру')} optional=${true} maxlength="1000" />
+        <p class="note">${count} ${later && t('Уроки, которые появятся в расписании позже, тоже будут отменены.', 'Кестеде кейін шығатын сабақтар да болмайды.')}</p>
+        <${Area} form=${form} name="text" label=${t('Объявление ученицам', 'Шәкірттерге хабарландыру')} optional=${true} max=${1000} />
         <div class="actions end"><${Submit} form=${form}>${t('Объявить каникулы', 'Демалысты жариялау')}<//></div>
       </form>
     <//>

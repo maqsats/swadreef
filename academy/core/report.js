@@ -32,9 +32,9 @@ export const routes = [
          WHERE (s.teacher_id = ?1 OR ?2) AND l.status = 'done' AND l.starts_at >= ?3 AND l.starts_at < ?4 GROUP BY a.student_id`,
       );
       const recordings = count(
-        `SELECT a.student_id AS id, COUNT(*) AS sent, SUM(p.reviewed_at IS NOT NULL) AS reviewed
+        `SELECT a.student_id AS id, SUM(p.created_at >= ?3 AND p.created_at < ?4) AS sent, SUM(p.reviewed_at >= ?3 AND p.reviewed_at < ?4) AS reviewed
          FROM submissions p JOIN assignments a ON a.id = p.assignment_id JOIN students s ON s.user_id = a.student_id
-         WHERE (s.teacher_id = ?1 OR ?2) AND p.created_at >= ?3 AND p.created_at < ?4 GROUP BY a.student_id`,
+         WHERE (s.teacher_id = ?1 OR ?2) GROUP BY a.student_id`,
       );
       const paid = new Map(
         ctx.db
@@ -68,11 +68,13 @@ export const routes = [
           paid: paid.get(u.id)?.amount ?? 0,
           left: balance(ctx, u.id).left,
         }))
-        .filter((x) => !x.archived || x.here || x.missed || x.excused || x.recordings || x.paid_lessons);
+        .filter((x) => !x.archived || x.here || x.missed || x.excused || x.recordings || x.reviewed || x.paid_lessons);
+      /* a lesson everybody had excused herself from has not been held */
       const held = (since, until) =>
         ctx.db.get(
           `SELECT COUNT(*) AS n FROM lessons l JOIN classes c ON c.id = l.class_id
-           WHERE (c.teacher_id = ?1 OR ?2) AND l.status = 'done' AND l.starts_at >= ?3 AND l.starts_at < ?4`,
+           WHERE (c.teacher_id = ?1 OR ?2) AND l.status = 'done' AND l.starts_at >= ?3 AND l.starts_at < ?4
+             AND EXISTS (SELECT 1 FROM attendance a WHERE a.lesson_id = l.id AND a.status IN ('here', 'missed'))`,
           teacher,
           all,
           since,

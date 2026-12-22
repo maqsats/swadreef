@@ -9,12 +9,16 @@ import { zoomBus } from '../engine/zoom-bus.js';
 const MAX_ZOOM = 5;
 const STEP = 1.6;
 
-/* Where the visitor left the viewer: kept while the tab lives, so a language switch does not reset it. */
-const kept = { point: null, front: false, closeup: true, lip: 0 };
+/* Where the visitor left the viewer: kept while the tab lives, so a language switch does not reset it. Another visit starts
+   from what it asks for: a page with another point, or a caller that names its visits. */
+const kept = { visit: null, point: 0, front: false, closeup: true, lip: 0 };
 
-const startPoint = (params) => {
-  const n = Number(kept.point ?? params?.initialPoint);
-  return Number.isInteger(n) && n >= 0 && n < 17 ? n : 0;
+const startPoint = ({ initialPoint = 0, initialLip = 0, visit = initialPoint } = {}) => {
+  if (kept.visit !== visit) {
+    const n = Number(initialPoint);
+    Object.assign(kept, { visit, point: Number.isInteger(n) && n >= 0 && n < 17 ? n : 0, front: initialLip > 0, lip: initialLip });
+  }
+  return kept.point;
 };
 
 const pic = ({ img, alt, width, height }, cls, lazy = false) => {
@@ -22,7 +26,8 @@ const pic = ({ img, alt, width, height }, cls, lazy = false) => {
   return `<img class="${cls}" src="img/${esc(img)}.webp" width="${width}" height="${height}" alt="${esc(alt)}"${load} draggable="false">`;
 };
 
-/** params { initialPoint }: index of the point selected on load. */
+/** params { initialPoint }: index of the point selected on load. initialLip: 1 for the rounded lips of wau, shown from the front.
+    visit: anything that is new when the viewer should start afresh. */
 export const makhrajViewerHtml = (params = {}) => {
   const v = makhrajViewer();
   const pts = makhrajPoints();

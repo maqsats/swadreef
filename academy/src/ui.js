@@ -193,6 +193,7 @@ export const Field = ({ name, label, hint, form, children, optional = false }) =
     </div>
   `;
 };
+export const lengthText = (v, max) => (v?.length > max * 0.8 ? t(`${v.length} из ${max} знаков`, `${v.length} / ${max} таңба`) : '');
 const described = (name, hint, form) => (hint || form.error?.field === name ? form.id + name + '-help' : undefined);
 
 export const Input = ({ form, name, label, hint, optional, ...rest }) => html`
@@ -210,15 +211,24 @@ export const Input = ({ form, name, label, hint, optional, ...rest }) => html`
   <//>
 `;
 
-export const Area = ({ form, name, label, hint, optional, rows = 3, ...rest }) => html`
-  <${Field} name=${name} label=${label} hint=${hint} form=${form} optional=${optional}>
+/** What somebody has written: line by line, with its addresses to press on. */
+export const Words = ({ text, class: cls = '' }) => html`
+  <p class=${('pre ' + cls).trim()} dir="auto">
+    ${text.split(/(https?:\/\/[^\s<>"«»]*[^\s<>"«».,;:!?)\]])/i).map((x, i) => (i % 2 ? html`<a href=${x} target="_blank" rel="noopener noreferrer">${x}</a>` : x))}
+  </p>
+`;
+
+/** max: how long it may be. Nothing is cut off: near the end she sees how much there is, and the server has the last word. */
+export const Area = ({ form, name, label, hint, optional, rows = 3, max = Infinity, ...rest }) => html`
+  <${Field} name=${name} label=${label} hint=${lengthText(form.v[name], max) || hint} form=${form} optional=${optional}>
     <textarea
       class="input"
       id=${form.id + name}
       name=${name}
       rows=${rows}
       value=${form.v[name]}
-      aria-describedby=${described(name, hint, form)}
+      aria-describedby=${described(name, lengthText(form.v[name], max) || hint, form)}
+      aria-invalid=${form.error?.field === name ? 'true' : undefined}
       onInput=${(e) => form.set(name, e.target.value)}
       ...${rest}
     ></textarea>

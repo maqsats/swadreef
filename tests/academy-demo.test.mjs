@@ -100,10 +100,50 @@ describe('the demo', { concurrency: 3, timeout: 60000 }, () => {
     assert.equal(page.context().pages().length, 2, 'nothing is opened for invented people');
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.locator('.lesson').waitFor();
-    await page.button('Не смогу прийти').click();
+    await page.locator('.lesson').getByRole('button', { name: 'Перенести или пропустить' }).click();
     await page.dialog.getByRole('button', { name: 'Предупредить устазу' }).click();
     await page.getByText('Вы предупредили, что не придёте').waitFor(); // the lesson she sees is one the other tab knows
     await page.done();
+  });
+
+  it('minutes in the diary and a break stay after a reload, and the other side sees them', async () => {
+    const page = await visitor(browser, url, { size: 'phone' });
+    await page.button('Я ученица').click();
+    await page.button('10 минут').click();
+    const today = page.locator('.card', { hasText: 'Чтение сегодня' }).locator('.big', { hasText: /^10 / });
+    await today.waitFor();
+    await page.reload();
+    await today.waitFor();
+    await be(page, 'Устаза');
+    await page.getByText('записи ждут').waitFor();
+    await page.go('schedule');
+    await page.button('Каникулы', true).click();
+    await page.button('Объявить каникулы').click();
+    await page.toast('Каникулы объявлены');
+    await be(page, 'Ученица');
+    await page.locator('.news', { hasText: 'каникулы, уроков не будет' }).waitFor();
+    await page.done();
+  });
+
+  it('opens anew when its copy in the browser is damaged', async () => {
+    const page = await visitor(browser, url);
+    await page.button('Я ученица').click();
+    await page.button('10 минут').click();
+    await page.locator('.card', { hasText: 'Чтение сегодня' }).locator('.big', { hasText: /^10 / }).waitFor(); // prettier-ignore
+    for (const from of [0, 4096]) {
+      await page.evaluate(async (from) => {
+        const db = await new Promise((done) => (indexedDB.open('academy-demo').onsuccess = (e) => done(e.target.result)));
+        const box = () => db.transaction('box', 'readwrite').objectStore('box');
+        const kept = await new Promise((done) => (box().get('db').onsuccess = (e) => done(e.target.result)));
+        kept.bytes.fill(7, from);
+        await new Promise((done) => (box().put(kept, 'db').onsuccess = done));
+        db.close();
+      }, from);
+      await page.reload();
+      await page.button('Я ученица').click();
+      await page.locator('.card', { hasText: 'Чтение сегодня' }).locator('.big', { hasText: /^0 / }).waitFor(); // prettier-ignore
+    }
+    await page.done(/SQLITE|sqlite3/);
   });
 
   it('the invented people speak the language of the visitor while nothing has been changed', async () => {

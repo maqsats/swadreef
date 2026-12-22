@@ -20,6 +20,9 @@ const own = (ctx, id) => {
   return row;
 };
 
+const taken = (ctx, classId, at, except = '') =>
+  ctx.db.get("SELECT 1 FROM lessons WHERE class_id = ? AND starts_at = ? AND id <> ? AND status <> 'cancelled'", classId, at, except);
+
 /** Makes the lessons the schedule promises, up to five weeks from now. Safe to call on every read. */
 export const generate = (ctx, classRow) => {
   const to = ctx.now + AHEAD;
@@ -27,6 +30,7 @@ export const generate = (ctx, classRow) => {
   const breaks = ctx.db.all('SELECT id, first, last FROM breaks WHERE teacher_id = ?', classRow.teacher_id);
   ctx.db.tx(() => {
     for (const at of occurrences(JSON.parse(classRow.slots), classRow.generated_to, to)) {
+      if (taken(ctx, classRow.id, at)) continue; // another lesson was moved to this very time
       const day = dateOf(at);
       const off = breaks.find((b) => b.first <= day && day <= b.last)?.id ?? null;
       ctx.db.run(
@@ -89,13 +93,14 @@ const startTime = (ctx, v, field = 'starts_at') => {
 
 /** Two lessons of one class cannot be at the same time. */
 const free = (ctx, classId, at, except = '') => {
-  const clash = ctx.db.get(
-    "SELECT 1 FROM lessons WHERE class_id = ? AND starts_at = ? AND id <> ? AND status <> 'cancelled'",
-    classId,
-    at,
-    except,
-  );
-  if (clash) throw new Fail(409, 'lesson_exists', { field: 'starts_at' });
+  if (taken(ctx, classId, at, except)) throw new Fail(409, 'lesson_exists', { field: 'starts_at' });
+};
+
+const move = (ctx, l, at) => {
+  free(ctx, l.class_id, at, l.id);
+  ctx.db.run("UPDATE lessons SET starts_at = ?, status = 'planned', break_id = NULL WHERE id = ?", at, l.id);
+  /* "I cannot come" was about the old time */
+  if (at !== l.starts_at) ctx.db.run('DELETE FROM attendance WHERE lesson_id = ?', l.id);
 };
 
 const studentLesson = (ctx, id) => {
@@ -140,13 +145,7 @@ export const routes = [
       /* what is left of a class that is over can be marked or cancelled, not planned again */
       if (l.closed && (starts_at !== undefined || status === 'planned')) throw new Fail(409, 'lesson_closed');
       ctx.db.tx(() => {
-        if (starts_at !== undefined) {
-          const at = startTime(ctx, starts_at);
-          free(ctx, l.class_id, at, id);
-          ctx.db.run("UPDATE lessons SET starts_at = ?, status = 'planned', break_id = NULL WHERE id = ?", at, id);
-          /* "I cannot come" was about the old time */
-          if (at !== l.starts_at) ctx.db.run('DELETE FROM attendance WHERE lesson_id = ?', id);
-        }
+        if (starts_at !== undefined) move(ctx, l, startTime(ctx, starts_at));
         if (status === 'planned') free(ctx, l.class_id, starts_at === undefined ? l.starts_at : startTime(ctx, starts_at), id);
         if (status !== undefined)
           ctx.db.run('UPDATE lessons SET status = ?, break_id = NULL WHERE id = ?', oneOf(status, 'status', ['planned', 'cancelled']), id);
@@ -240,12 +239,35 @@ export const routes = [
     { role: 'student' },
   ],
   [
-    /* none of the times she asked for suits the teacher: she is told, and can ask for others. To accept one, move the lesson */
+    /* the lesson moves to a time she has asked for. Not a plain move: she may have taken it back meanwhile */
+    'POST /lessons/:id/accept',
+    (ctx, { id }) => {
+      const l = own(ctx, id);
+      if (l.status !== 'planned' || l.closed) throw new Fail(409, 'lesson_closed');
+      const at = startTime(ctx, ctx.body.starts_at);
+      const asked = ctx.db.all('SELECT wishes FROM attendance WHERE lesson_id = ?', id).flatMap((a) => JSON.parse(a.wishes));
+      if (!asked.includes(at)) throw new Fail(409, 'wish_changed');
+      if (at < ctx.now) throw new Fail(409, 'wish_past');
+      ctx.db.tx(() => move(ctx, l, at));
+      return {};
+    },
+    { role: 'teacher' },
+  ],
+  [
+    /* none of the times she asked for suits the teacher: she is told, and can ask for others */
     'POST /lessons/:id/refuse',
     (ctx, { id }) => {
       const l = own(ctx, id);
       if (l.status !== 'planned') throw new Fail(409, 'lesson_closed');
-      ctx.db.run("UPDATE attendance SET wishes = '[]', refused_at = ? WHERE lesson_id = ? AND wishes <> '[]'", ctx.now, id);
+      /* the times the teacher has seen: she must not refuse new ones without knowing */
+      const seen = JSON.stringify(list(ctx.body.wishes, 'wishes', { max: 3 }));
+      const { changes } = ctx.db.run(
+        "UPDATE attendance SET wishes = '[]', refused_at = ? WHERE lesson_id = ? AND wishes = ? AND wishes <> '[]'",
+        ctx.now,
+        id,
+        seen,
+      );
+      if (!changes) throw new Fail(409, 'wish_changed');
       return {};
     },
     { role: 'teacher' },

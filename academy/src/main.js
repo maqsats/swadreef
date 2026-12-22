@@ -32,6 +32,7 @@ import { Profile } from './profile.js';
 import { Reading } from './reading.js';
 import { Certificate, Summary } from './papers.js';
 import { Report } from './report.js';
+import { useAnswers } from './trainer.js';
 
 /* Every screen: its icon and name in the navigation, what it shows, and an optional number that asks for attention.
    wide: in the navigation of a computer only; a phone has room for five, and gets there from another screen */
@@ -125,6 +126,9 @@ const DemoBar = ({ s }) => {
   `;
 };
 
+/** What goes on by itself while a student is signed in. */
+const Errands = ({ s }) => void useAnswers(s.me.id);
+
 const Shell = ({ s }) => {
   const [page, id] = route();
   const pages = PAGES[s.role];
@@ -162,7 +166,7 @@ const Shell = ({ s }) => {
         ${DEMO && html`<${DemoBar} s=${s} />`}
         <main id="main" tabindex="-1"><${View} key=${here} id=${id} /></main>
       </div>
-      ${s.role === 'teacher' && html`<${lessons.TaskOpener} />`}
+      ${s.role === 'teacher' ? html`<${lessons.TaskOpener} />` : html`<${Errands} s=${s} />`}
     </div>
   `;
 };

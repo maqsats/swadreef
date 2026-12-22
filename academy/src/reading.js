@@ -14,16 +14,22 @@ import {
   html,
   Icon,
   MINUTE,
+  numberOf,
   onDay,
   plural,
+  recall,
+  remember,
   startOf,
   t,
+  toast,
   useApp,
+  useLayoutEffect,
+  useRef,
   useState,
   useTick,
   weekdayOf,
 } from './lib.js';
-import { Action, Dialog, Empty, Field, Head, Input, Meter, Seg, Submit, useForm } from './ui.js';
+import { Action, Confirm, Dialog, Empty, Field, Head, Input, Meter, Seg, Submit, useForm } from './ui.js';
 import { WEEK, weekdaysShort } from './text.js';
 import { findSurahs, surah, surahName } from './quran.js';
 
@@ -35,78 +41,86 @@ const inARow = (n) => t(`${n} ${plural(n, 'день', 'дня', 'дней')} п�
 export const weekOf = (reading) => reading.days.filter((x) => daysTo(startOf(x.day)) > -7).reduce((n, x) => n + x.minutes, 0);
 
 /* ───── the stopwatch: it goes on while she is on another screen or has closed the page ───── */
-const KEY = 'sw-reading';
-let running = null; // { who, at }
-try {
-  running = JSON.parse(localStorage.getItem(KEY));
-} catch {
-  /* no storage: it works while the page is open */
-}
-const watch = (next) => {
-  running = next;
-  try {
-    if (next) localStorage.setItem(KEY, JSON.stringify(next));
-    else localStorage.removeItem(KEY);
-  } catch {
-    /* see above */
-  }
-};
+/* { at: when it was started, until: when she stopped it, if that could not be sent yet }. Looked up every time,
+   because another tab may have stopped it */
+const running = (who) => recall('sw-reading-' + who);
 const FORGOTTEN = 4 * HOUR;
 
-const save = (reading, day, minutes, note) =>
-  change(
-    'PUT',
-    '/reading/' + day,
-    { minutes: Math.min(720, minutes), note: note ?? reading.days.find((x) => x.day === day)?.note ?? '' },
-    {
-      done:
-        minutes >= reading.goal && minutesOn(reading, day) < reading.goal
-          ? t('Цель на день выполнена. МашаАллах!', 'Күндік мақсат орындалды. МашаАллаһ!')
-          : '',
-    },
-  );
+/** Adds minutes to a day. */
+const add = async (reading, day, minutes) => {
+  const out = await change('POST', '/reading/' + day, { minutes });
+  if (out)
+    toast(
+      out.minutes >= reading.goal && out.minutes - minutes < reading.goal
+        ? t('Цель на день выполнена. МашаАллах!', 'Күндік мақсат орындалды. МашаАллаһ!')
+        : t(`Записано. Всего за день: ${minutesText(out.minutes)}.`, `Жазылды. Бір күнде барлығы: ${minutesText(out.minutes)}.`),
+    );
+  return out;
+};
 
 const Stopwatch = ({ s, onForgotten }) => {
-  const mine = running?.who === s.me.id ? running : null;
-  const [on, set] = useState(mine);
-  useTick(on ? 1000 : 60000);
+  const who = s.me.id;
+  const [, look] = useState(0);
+  const set = (next) => {
+    remember('sw-reading-' + who, next);
+    if (!next) begin(false);
+    look((n) => n + 1);
+  };
+  useTick(1000);
+  const box = useRef();
+  const [begun, begin] = useState(false); // here and now, not on a page opened later
+  const [sure, ask] = useState(false);
+  const on = running(who);
+  /* the next press of a keyboard stops it, and does not throw it away */
+  useLayoutEffect(() => {
+    if (begun) box.current?.nextElementSibling.focus();
+  }, [begun]);
   if (!on)
     return html`<button
       type="button"
       class="btn"
       onClick=${() => {
-        watch({ who: s.me.id, at: clock() });
-        set(running);
+        set({ at: clock() });
+        begin(true);
       }}
     >
       <${Icon} name="play" /><span>${t('Начать чтение', 'Оқуды бастау')}</span>
     </button>`;
-  const passed = Math.max(0, clock() - on.at);
+  const passed = Math.max(0, (on.until ?? clock()) - on.at);
   const day = dayOf(on.at);
   const stop = async () => {
+    if (!running(who)) return look((n) => n + 1); // stopped in another tab a moment ago
+    if (daysTo(startOf(day)) <= -7) {
+      set(null);
+      return toast(
+        t(
+          'Секундомер шёл больше недели, поэтому мы его сбросили. Запишите сегодняшнее чтение заново.',
+          'Секундомер бір аптадан көп жүрді, сондықтан ол тоқтатылды. Бүгінгі оқуды қайта жазыңыз.',
+        ),
+      );
+    }
     if (passed > FORGOTTEN) {
-      watch(null);
       set(null);
       return onForgotten(day);
     }
-    const minutes = Math.max(1, Math.round(passed / MINUTE));
-    if (!(await save(s.reading, day, minutesOn(s.reading, day) + minutes))) return;
-    watch(null);
-    set(null);
+    /* the time ends here, even if there is no network to send it */
+    set({ at: on.at, until: on.at + passed });
+    if (await add(s.reading, day, Math.max(1, Math.round(passed / MINUTE)))) set(null);
   };
   return html`
-    <div class="watch" role="timer" aria-label=${t('Идёт чтение', 'Оқу жүріп жатыр')}><span class="rec-dot"></span><b>${passed > FORGOTTEN ? t('больше 4 часов', '4 сағаттан көп') : duration(passed / 1000)}</b></div>
-    <${Action} icon="stop" run=${stop}>${t('Закончить', 'Аяқтау')}<//>
-    <button
-      type="button"
-      class="link"
-      onClick=${() => {
-        watch(null);
-        set(null);
-      }}
-    >
-      ${t('Не записывать', 'Жазбау')}
-    </button>
+    <div class="watch" role="timer" ref=${box} aria-label=${t('Идёт чтение', 'Оқу жүріп жатыр')}><span class="rec-dot"></span><b>${passed > FORGOTTEN ? t('больше 4 часов', '4 сағаттан көп') : duration(passed / 1000)}</b></div>
+    <${Action} icon=${on.until ? 'check' : 'stop'} run=${stop}>${on.until ? t('Записать', 'Жазу') : t('Закончить', 'Аяқтау')}<//>
+    <button type="button" class="link" onClick=${() => (passed < MINUTE ? set(null) : ask(true))}>${t('Не записывать', 'Жазбау')}</button>
+    ${
+      sure &&
+      html`<${Confirm}
+      title=${t('Не записывать это чтение?', 'Бұл оқуды жазбау керек пе?')}
+      text=${t('Время, которое прошло на секундомере, пропадёт.', 'Секундомердегі уақыт жойылады.')}
+      yes=${t('Не записывать', 'Жазбау')}
+      run=${() => (set(null), true)}
+      onClose=${() => ask(false)}
+    />`
+    }
   `;
 };
 
@@ -117,7 +131,7 @@ const EditDay = ({ reading, day, hint, onClose }) => {
     const ok = await change(
       'PUT',
       '/reading/' + day,
-      { minutes: v.minutes === '' ? 0 : Number(v.minutes), note: v.note },
+      { minutes: v.minutes.trim() ? numberOf(v.minutes) : 0, note: v.note }, // an empty field takes the minutes away
       { onError: fail, done: t('Записано в дневник.', 'Күнделікке жазылды.') },
     );
     if (ok) onClose();
@@ -126,7 +140,7 @@ const EditDay = ({ reading, day, hint, onClose }) => {
     <${Dialog} title=${cap(dayName(startOf(day)))} onClose=${onClose}>
       <form class="form" onSubmit=${form.submit} novalidate>
         ${hint && html`<p class="note">${hint}</p>`}
-        <${Input} form=${form} name="minutes" label=${t('Сколько минут читали', 'Қанша минут оқыдыңыз')} type="number" inputmode="numeric" min="0" max="720" />
+        <${Input} form=${form} name="minutes" label=${t('Сколько минут читали', 'Қанша минут оқыдыңыз')} type="text" inputmode="numeric" maxlength="6" />
         <${Input} form=${form} name="note" label=${t('Что читали', 'Не оқыдыңыз')} optional=${true} type="text" maxlength="200" placeholder=${t('Например: Аль-Мульк, аяты 1-10', 'Мысалы: Мүлік, 1-10 аяттар')} />
         <div class="actions end"><${Submit} form=${form}>${t('Сохранить', 'Сақтау')}<//></div>
       </form>
@@ -169,7 +183,6 @@ const Diary = ({ s }) => {
   const { reading } = s;
   const [edit, show] = useState(null); // { day, hint }
   const read = minutesOn(reading, today());
-  const add = (n) => save(reading, today(), minutesOn(s.reading, today()) + n);
   const notes = reading.days.filter((x) => x.note).reverse().slice(0, 8); // prettier-ignore
   const hours = Math.floor(reading.total / 60);
   return html`
@@ -182,7 +195,7 @@ const Diary = ({ s }) => {
             <${Stopwatch} s=${s} onForgotten=${(day) => show({ day, hint: t('Секундомер шёл больше 4 часов: похоже, его забыли остановить. Запишите минуты сами.', 'Секундомер 4 сағаттан көп жүрді: тоқтату ұмытылған сияқты. Минуттарды өзіңіз жазыңыз.') })} />
           </div>
           <div class="pills">
-            ${[5, 10, 20].map((n) => html`<${Action} key=${n} class="pill-btn" run=${() => add(n)}>+${n} ${t('мин', 'мин')}<//>`)}
+            ${[5, 10, 20].map((n) => html`<${Action} key=${n} class="pill-btn" run=${() => add(reading, today(), n)}>+${n} ${t('мин', 'мин')}<//>`)}
             <button type="button" class="pill-btn" onClick=${() => show({ day: today() })}><${Icon} name="edit" /><span>${t('Записать подробно', 'Толығырақ жазу')}</span></button>
           </div>
         </section>
@@ -195,7 +208,7 @@ const Diary = ({ s }) => {
       <div class="stack">
         <section class="card glass" aria-labelledby="streak-h">
           <h2 class="h3" id="streak-h">${t('Без пропусков', 'Үзіліссіз')}</h2>
-          <p class="streak"><${Icon} name="flame" /><b class="big">${reading.streak}</b><span>${plural(reading.streak, 'день подряд', 'дня подряд', 'дней подряд', 'күн қатарынан')}</span></p>
+          <p class="streak"><${Icon} name="flame" />${t('', html`<span>Қатарынан</span>`)}<b class="big">${reading.streak}</b><span>${plural(reading.streak, 'день подряд', 'дня подряд', 'дней подряд', 'күн')}</span></p>
           <dl class="facts">
             <div><dt>${t('Лучший результат', 'Ең жақсы нәтиже')}</dt><dd>${reading.best} ${plural(reading.best, 'день', 'дня', 'дней', 'күн')}</dd></div>
             <div><dt>${t('За неделю', 'Бір аптада')}</dt><dd>${minutesText(weekOf(reading))}</dd></div>
@@ -210,7 +223,7 @@ const Diary = ({ s }) => {
               .sort((a, b) => a - b)
               .map(
                 (n) =>
-                  html`<button key=${n} type="button" class=${'pill-btn' + (n === reading.goal ? ' strong' : '')} aria-pressed=${String(n === reading.goal)} onClick=${() => n !== reading.goal && change('PUT', '/goal', { minutes: n })}>${n} ${t('мин', 'мин')}</button>`,
+                  html`<button key=${n} type="button" class=${'pill-btn' + (n === reading.goal ? ' strong' : '')} aria-pressed=${String(n === reading.goal)} onClick=${() => n !== reading.goal && change('PUT', '/goal', { minutes: n }, { done: t(`Новая цель: ${n} минут в день.`, `Жаңа мақсат: күніне ${n} минут.`) })}>${n} ${t('мин', 'мин')}</button>`,
               )}
           </div>
         </section>
@@ -239,18 +252,25 @@ export const knownText = (surahs) => {
   return `${t(`${whole} ${plural(whole, 'сура целиком', 'суры целиком', 'сур целиком')}`, `толық ${whole} сүре`)}, ${t('всего', 'барлығы')} ${ayahsText(all)}`;
 };
 
-/** ayahs: how many she knows. known: null for a new one. send(ayahs) saves, resolves to null when it could not. */
-export const AyahsForm = ({ n, known, send, label, children }) => {
+/** Asks for a number of ayahs. known: null for a new one. send(ayahs) saves, resolves to null when it could not. */
+export const AyahsForm = ({
+  n,
+  known,
+  send,
+  label,
+  ask = t('Сколько аятов знаете с начала суры', 'Сүренің басынан неше аят білесіз'),
+  children,
+}) => {
   const { ayahs } = surah(n);
   const form = useForm({ ayahs: String(known ?? (ayahs <= 11 ? ayahs : '')) }, (v, fail) => {
     const count = Number(v.ayahs);
     if (!Number.isInteger(count) || count < 1 || count > ayahs)
-      return form.setError({ field: 'ayahs', text: t(`От 1 до ${ayahs}.`, `1-ден ${ayahs}-ке дейін.`) });
+      return form.setError({ field: 'ayahs', text: t(`От 1 до ${ayahs}.`, `1 мен ${ayahs} аралығында.`) });
     return send(count, fail);
   });
   return html`
     <form class="form" onSubmit=${form.submit} novalidate>
-      <${Field} form=${form} name="ayahs" label=${t('Сколько аятов знаете с начала суры', 'Сүренің басынан неше аят білесіз')}>
+      <${Field} form=${form} name="ayahs" label=${ask}>
         <div class="with-all">
           <input class="input" id=${form.id + 'ayahs'} name="ayahs" type="number" inputmode="numeric" min="1" max=${ayahs} value=${form.v.ayahs} aria-describedby=${form.error ? form.id + 'ayahs-help' : undefined} onInput=${(e) => form.set('ayahs', e.target.value)} />
           <span class="hint">${t(`из ${ayahs}`, `/ ${ayahs}`)}</span>
@@ -263,14 +283,14 @@ export const AyahsForm = ({ n, known, send, label, children }) => {
 };
 
 /** Chooses a surah that is not on the list yet, then asks how much of it she knows. send(n, ayahs, fail) */
-export const AddSurah = ({ taken, send, onClose }) => {
+export const AddSurah = ({ taken, send, ask, onClose }) => {
   const [words, find] = useState('');
   const [n, pick] = useState(null);
   const list = findSurahs(words);
   if (n)
     return html`<${Dialog} key="count" title=${surahName(n)} onClose=${onClose}>
       <p class="arabic" lang="ar" dir="rtl">${surah(n).ar}</p>
-      <${AyahsForm} n=${n} known=${null} label=${t('Добавить', 'Қосу')} send=${async (count, fail) => (await send(n, count, fail)) && onClose()}>
+      <${AyahsForm} n=${n} known=${null} ask=${ask} label=${t('Добавить', 'Қосу')} send=${async (count, fail) => (await send(n, count, fail)) && onClose()}>
         <button type="button" class="btn glassy" onClick=${() => pick(null)}>${t('Назад', 'Артқа')}</button>
       <//>
     <//>`;
@@ -280,6 +300,7 @@ export const AddSurah = ({ taken, send, onClose }) => {
         <${Icon} name="search" />
         <input class="input" type="search" value=${words} aria-label=${t('Найти суру', 'Сүрені табу')} placeholder=${t('Название или номер', 'Атауы немесе нөмірі')} onInput=${(e) => find(e.target.value)} />
       </div>
+      <p class="hint status" role="status">${list.length ? '' : t('Такой суры нет. Попробуйте номер.', 'Мұндай сүре жоқ. Нөмірін жазып көріңіз.')}</p>
       <ul class="surah-pick">
         ${list.map(
           (x) => html`
@@ -292,7 +313,6 @@ export const AddSurah = ({ taken, send, onClose }) => {
           `,
         )}
       </ul>
-      ${!list.length && html`<p class="hint">${t('Такой суры нет. Попробуйте номер.', 'Мұндай сүре жоқ. Нөмірін жазып көріңіз.')}</p>`}
     <//>
   `;
 };
@@ -301,12 +321,9 @@ export const AddSurah = ({ taken, send, onClose }) => {
 const Text = ({ n, children = t('Открыть текст суры', 'Сүренің мәтінін ашу') }) =>
   html`<a class="link" href=${'https://quran.com/' + n} target="_blank" rel="noopener"><${Icon} name="book" /><span>${children}</span></a>`;
 
+/** The teacher has accepted all she knows of it; a part is told in words, see below. */
 export const Heard = ({ x }) =>
-  x.heard >= x.ayahs
-    ? html`<span class="tag here"><${Icon} name="check" />${t('принято', 'қабылданды')}</span>`
-    : x.heard > 0
-      ? html`<span class="tag off">${t(`принято ${x.heard}`, `${x.heard} қабылданды`)}</span>`
-      : null;
+  x.heard >= x.ayahs && html`<span class="tag here"><${Icon} name="check" />${t('принято', 'қабылданды')}</span>`;
 
 const repeatText = (x) => {
   const at = startOf(x.next_on);
@@ -315,11 +332,12 @@ const repeatText = (x) => {
 
 export const SurahRow = ({ x, onOpen, children }) => {
   const { ayahs, ar } = surah(x.surah);
+  const part = x.heard > 0 && x.heard < x.ayahs ? t(`, принято ${x.heard}`, `, ${x.heard} қабылданды`) : '';
   const inside = html`
     <span class="num">${x.surah}</span>
     <span class="task-text">
       <b>${surahName(x.surah)}</b>
-      <small>${x.ayahs === ayahs ? ayahsText(ayahs) : t(`${x.ayahs} из ${ayahs} аятов`, `${ayahs} аяттың ${x.ayahs}`)} · ${repeatText(x)}</small>
+      <small>${x.ayahs === ayahs ? ayahsText(ayahs) : t(`${x.ayahs} из ${ayahs} аятов`, `${x.ayahs} / ${ayahs} аят`)}${part} · ${repeatText(x)}</small>
     </span>
     <span class="arabic" lang="ar" dir="rtl">${ar}</span>
   `;
@@ -331,6 +349,18 @@ export const SurahRow = ({ x, onOpen, children }) => {
 
 const Surah = ({ x, onClose }) => {
   const put = (ayahs, done, fail) => change('PUT', '/surahs/' + x.surah, { ayahs }, { onError: fail, done });
+  const [leaving, leave] = useState(false);
+  const remove = async () => (await put(0, t('Сура убрана из списка.', 'Сүре тізімнен алынды.'))) && onClose();
+  /* the teacher's mark goes with it, so she is asked */
+  if (leaving)
+    return html`<${Confirm}
+      key="leave"
+      title=${t('Убрать суру из списка?', 'Сүрені тізімнен алу керек пе?')}
+      text=${t('Отметка устазы тоже пропадёт. Если добавите суру снова, устазе придётся принять её ещё раз.', 'Ұстаздың белгісі де жойылады. Сүрені қайта қоссаңыз, ұстаз оны тағы бір рет қабылдауы керек болады.')}
+      yes=${t('Убрать', 'Алу')}
+      run=${remove}
+      onClose=${() => leave(false)}
+    />`;
   return html`
     <${Dialog} title=${surahName(x.surah)} onClose=${onClose}>
       <p class="arabic" lang="ar" dir="rtl">${surah(x.surah).ar}</p>
@@ -340,7 +370,7 @@ const Surah = ({ x, onClose }) => {
       </p>
       <${Text} n=${x.surah} />
       <${AyahsForm} n=${x.surah} known=${x.ayahs} label=${t('Сохранить', 'Сақтау')} send=${async (count, fail) => (count === x.ayahs || (await put(count, t('Сохранено.', 'Сақталды.'), fail))) && onClose()}>
-        <${Action} class="link" icon="trash" run=${async () => (await put(0, t('Сура убрана из списка.', 'Сүре тізімнен алынды.'))) && onClose()}>${t('Убрать из списка', 'Тізімнен алу')}<//>
+        <${Action} class="link" icon="trash" run=${async () => (x.heard ? leave(true) : remove())}>${t('Убрать из списка', 'Тізімнен алу')}<//>
       <//>
     <//>
   `;
@@ -428,14 +458,14 @@ export const ReadingToday = ({ s }) => {
   const { reading } = s;
   const read = minutesOn(reading, today());
   const due = dueSurahs(s);
-  const timing = running?.who === s.me.id;
+  const timing = running(s.me.id);
   return html`
     <section class="card glass" aria-labelledby="read-h">
       <div class="row"><h2 class="h3" id="read-h">${t('Чтение сегодня', 'Бүгінгі оқу')}</h2><b class="big">${read}<small> / ${reading.goal} ${t('мин', 'мин')}</small></b></div>
       <${Meter} value=${(read / reading.goal) * 100} label=${t(`Прочитано ${read} из ${reading.goal} минут`, `${reading.goal} минуттың ${read} минуты оқылды`)} />
       ${reading.streak > 0 && html`<p class="streak small"><${Icon} name="flame" /><span>${cap(inARow(reading.streak))}</span></p>`}
       <div class="actions">
-        <${Action} class="btn sm glassy" icon="plus" run=${() => save(reading, today(), read + 10)}>${t('10 минут', '10 минут')}<//>
+        <${Action} class="btn sm glassy" icon="plus" run=${() => add(reading, today(), 10)}>${t('10 минут', '10 минут')}<//>
         <a class="link" href="#/reading">${timing ? t('Секундомер идёт', 'Секундомер жүріп тұр') : t('Дневник', 'Күнделік')}<${Icon} name="arrow" /></a>
       </div>
       ${

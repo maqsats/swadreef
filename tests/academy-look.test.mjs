@@ -76,7 +76,7 @@ describe('how it looks', { concurrency: 4, timeout: 90000 }, () => {
       ['tasks/open', (p) => p.button(/^Изменить срок/).first()],
       ['materials', (p) => p.button('Добавить')],
       ['profile', (p) => p.button('Добавить устазу')],
-      ['today', (p) => p.button('Не смогу прийти'), student],
+      ['today', (p) => p.locator('.lesson').getByRole('button', { name: 'Перенести или пропустить' }), student],
       ['reading', (p) => p.button('Записать подробно'), student],
       ['reading/surahs', (p) => p.button('Добавить'), student],
       ['reading/surahs', (p) => p.locator('[data-surah="67"] button'), student],
@@ -95,6 +95,27 @@ describe('how it looks', { concurrency: 4, timeout: 90000 }, () => {
       assert.ok(await button.evaluate((el) => el === document.activeElement), `${path}: focus goes back to the button`);
     }
     await Promise.all([door.done(), hers.done(), student.done()]);
+  });
+
+  it('on the smallest phone a button never lies on a long name', async () => {
+    const app = await startAcademy();
+    app.db.run("UPDATE users SET name = 'Ада Константинова' WHERE id = 's1'");
+    const page = await visitor(browser, app.url, { login: TEACHER, size: 'tiny' });
+    await page.locator('.slot', { hasText: 'Константинова' }).first().waitFor();
+    const covered = await page.evaluate(() =>
+      [...document.querySelectorAll('.slot')].flatMap((slot) => {
+        const words = [...slot.querySelectorAll('.slot-main b, .slot-main small')].map((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return [el.innerText, range.getBoundingClientRect()];
+        });
+        const buttons = [...slot.querySelectorAll('.btn')].map((el) => el.getBoundingClientRect());
+        return words.filter(([, a]) => buttons.some((b) => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom));
+      }),
+    );
+    assert.deepEqual(covered.map(([words]) => words), []); // prettier-ignore
+    await page.done();
+    app.close();
   });
 
   it('a student far away sees the lesson on her own clock too', async () => {

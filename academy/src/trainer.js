@@ -1,8 +1,22 @@
 /* The letter trainer: short rounds of ten questions about how a letter is called, looks and where it comes from. */
-import { change, html, Icon, t, toast, useApp, useEffect, useLayoutEffect, useRef, useState } from './lib.js';
+import {
+  change,
+  clock,
+  html,
+  Icon,
+  MINUTE,
+  recall,
+  remember,
+  t,
+  toast,
+  useApp,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from './lib.js';
 import { makhrajPoints } from '../../site/js/content/makhraj.js';
 import { Meter } from './ui.js';
-import { errorText } from './text.js';
 import { joined, letter, letterName, letters } from './quran.js';
 
 const ROUND = 10;
@@ -56,8 +70,10 @@ const Glyph = ({ children }) => html`<span lang="ar" dir="rtl">${children}</span
 const Question = ({ q, n, onAnswer, onNext }) => {
   const [chosen, choose] = useState(null);
   const next = useRef();
+  const heading = useRef();
   const right = chosen === q.l.id;
-  useLayoutEffect(() => next.current?.focus(), [chosen]);
+  /* a new question is read aloud; after an answer the next one is a press away */
+  useLayoutEffect(() => (chosen ? next : heading).current.focus(), [chosen]);
   const title = {
     name: () => t('Как называется эта буква?', 'Бұл қай әріп?'),
     form: () => t('Какая это буква?', 'Бұл қай әріп?'),
@@ -67,8 +83,8 @@ const Question = ({ q, n, onAnswer, onNext }) => {
   return html`
     <section class="card glass quiz" aria-labelledby="q-h" data-kind=${q.kind} data-letter=${q.l.id}>
       <div class="row"><span class="hint">${t(`Вопрос ${n + 1} из ${ROUND}`, `${n + 1}-сұрақ, барлығы ${ROUND}`)}</span></div>
-      <${Meter} value=${((n + (chosen ? 1 : 0)) / ROUND) * 100} label=${t(`Пройдено ${n} из ${ROUND}`, `${ROUND} сұрақтың ${n} өтті`)} />
-      <h2 class="h3" id="q-h" tabindex="-1">${title}</h2>
+      <${Meter} value=${((n + (chosen ? 1 : 0)) / ROUND) * 100} label=${t(`Пройдено ${n} из ${ROUND}`, `${n} / ${ROUND} өтті`)} />
+      <h2 class="h3" id="q-h" tabindex="-1" ref=${heading}>${title}</h2>
       ${q.kind !== 'find' && html`<p class="glyph"><${Glyph}>${q.glyph ?? q.l.char}<//></p>`}
       ${q.where && html`<p class="hint center">${WHERE()[q.where]}</p>`}
       <div class=${'answers' + (q.kind === 'find' ? ' glyphs' : q.kind === 'place' ? ' long' : '')}>
@@ -105,28 +121,57 @@ const Question = ({ q, n, onAnswer, onNext }) => {
   `;
 };
 
-/* Answers that could not be sent yet go with the next ones */
-let waiting = {};
-const keep = async () => {
-  const answers = waiting;
-  waiting = {};
-  if (!Object.keys(answers).length) return;
-  const ok = await change('POST', '/trainer', { answers }, { onError: (err) => (toast(errorText(err), { bad: true }), true) });
-  if (!ok) waiting = { ...answers, ...waiting };
+/* Answers wait on this device until the academy has them, so neither a closed page nor a lost network takes them away */
+const KEY = 'sw-letters-';
+let sending = false;
+const send = async (who, loud = false) => {
+  const answers = recall(KEY + who);
+  if (!answers || sending) return;
+  sending = true;
+  const ok = await change(
+    'POST',
+    '/trainer',
+    { answers },
+    {
+      onError: (err) => {
+        if (loud && err.code === 'network')
+          toast(t('Нет связи. Ответы сохранены и отправятся позже сами.', 'Байланыс жоқ. Жауаптар сақталды, кейін өзі жіберіледі.'));
+        return err.code === 'network' || !loud;
+      },
+    },
+  );
+  sending = false;
+  if (!ok) return;
+  /* what she has answered meanwhile stays */
+  const left = Object.entries(recall(KEY + who) ?? {}).filter(([id, right]) => answers[id] !== right);
+  remember(KEY + who, left.length ? Object.fromEntries(left) : null);
 };
+/** Sends what is still waiting: when she comes, when the network is back, and when she leaves the page. */
+export const useAnswers = (who) =>
+  useEffect(() => {
+    const now = () => void send(who);
+    const leaving = () => document.visibilityState === 'hidden' && now();
+    now();
+    addEventListener('online', now);
+    document.addEventListener('visibilitychange', leaving);
+    return () => {
+      removeEventListener('online', now);
+      document.removeEventListener('visibilitychange', leaving);
+    };
+  }, [who]);
 
-const Round = ({ known, onEnd }) => {
+const Round = ({ who, known, onEnd }) => {
   const [questions] = useState(() => choose(known).map(ask));
   const [n, setN] = useState(0);
   const wrong = useRef([]);
   /* leaving in the middle keeps what was answered */
-  useEffect(() => () => void keep(), []);
+  useEffect(() => () => void send(who, true), []);
   return html`<${Question}
     key=${n}
     q=${questions[n]}
     n=${n}
     onAnswer=${(id, right) => {
-      waiting[id] = right;
+      remember(KEY + who, { ...recall(KEY + who), [id]: right });
       if (!right) wrong.current.push(id);
     }}
     onNext=${() => (n + 1 < ROUND ? setN(n + 1) : onEnd(wrong.current))}
@@ -149,16 +194,31 @@ export const LetterMap = ({ known, link = true }) => html`
   </ul>
 `;
 
+/* the last result is still there when she comes back from the model, where it sends her */
+let last = null; // { who, wrong, at }
+
 export const Trainer = () => {
   const s = useApp();
-  const [play, setPlay] = useState(null); // { round } while it goes on, { wrong } when it is over
+  const who = s.me.id;
+  /* { round } while it goes on, { wrong } when it is over */
+  const [play, setPlay] = useState(() => (last?.who === who && clock() - last.at < 15 * MINUTE ? last : null));
   const top = useRef();
   const known = letters.filter((l) => s.letters[l.id] === 3).length;
   const hard = letters.filter((l) => s.letters[l.id] === 0);
-  const start = () => setPlay({ round: Math.random() });
-  useEffect(() => play?.wrong && top.current?.focus({ preventScroll: true }), [play]);
-  if (play?.round)
-    return html`<div class="narrow"><${Round} key=${play.round} known=${s.letters} onEnd=${(wrong) => setPlay({ wrong })} /></div>`;
+  const start = () => {
+    last = null;
+    setPlay({ round: Math.random() });
+  };
+  const end = (wrong) => {
+    last = { who, wrong, at: clock() };
+    setPlay({ ...last, fresh: true });
+  };
+  useEffect(() => {
+    if (!play?.fresh) return;
+    top.current.focus({ preventScroll: true });
+    top.current.closest('section').scrollIntoView({ block: 'nearest' });
+  }, [play]);
+  if (play?.round) return html`<div class="narrow"><${Round} key=${play.round} who=${who} known=${s.letters} onEnd=${end} /></div>`;
   return html`
     <div class="cols">
       <div class="stack">
@@ -166,7 +226,7 @@ export const Trainer = () => {
           play?.wrong
             ? html`<section class="card glass dark lesson" aria-labelledby="end-h">
               <p class="eyebrow">${t('Итог', 'Қорытынды')}</p>
-              <h2 id="end-h" tabindex="-1" ref=${top}>${t(`${ROUND - play.wrong.length} из ${ROUND} верно`, `${ROUND} сұрақтың ${ROUND - play.wrong.length} дұрыс`)}</h2>
+              <h2 id="end-h" tabindex="-1" ref=${top}>${t(`${ROUND - play.wrong.length} из ${ROUND} верно`, `${ROUND - play.wrong.length} / ${ROUND} дұрыс`)}</h2>
               <p>${play.wrong.length ? t('Посмотрите в 3D, откуда выходят трудные буквы, и попробуйте ещё раз.', 'Қиын әріптердің қайдан шығатынын 3D-де қарап, қайта байқап көріңіз.') : t('МашаАллах, без единой ошибки!', 'МашаАллаһ, бірде-бір қате жоқ!')}</p>
               ${
                 play.wrong.length > 0 &&

@@ -73,6 +73,9 @@ export const Report = () => {
   }, [month, teacher, s]);
   const others = (s.teachers ?? []).filter((x) => x.id !== s.me.id);
   const all = teacher === 'all';
+  /* what is on the screen belongs to the month and the teacher chosen */
+  const ready = r && !failed && r.month === month && r.teacher === teacher;
+  const [income, unit] = compact(r?.months.at(-1).income ?? 0);
   const visits = r ? sum(r.students, 'here') + sum(r.students, 'missed') : 0;
   const columns = () => [
     ...(all ? [['teacher', t('Устаза', 'Ұстаз')]] : []),
@@ -81,11 +84,13 @@ export const Report = () => {
     ['excused', t('Предупредила', 'Ескертті')],
     ['recordings', t('Записи', 'Жазба')],
     ['paid', t('Оплачено, ₸', 'Төленді, ₸')],
-    ['left', t('Осталось уроков', 'Қалған сабақ')],
+    ['left', t('Осталось сейчас', 'Қазір қалғаны')],
   ];
+  /* whose table it is, in the name of the file: letters and digits only */
+  const whose = all ? t('вся академия', 'бүкіл академия') : ((s.teachers ?? []).find((x) => x.id === teacher) ?? s.me).name;
   const save = () =>
     download(
-      `swadreef-${month}.csv`,
+      ['swadreef', month, ...(s.me.admin ? [whose.replace(/[^\p{L}\d]+/gu, '-').replace(/^-|-$/g, '')] : [])].join('-') + '.csv',
       table([
         [t('Ученица', 'Шәкірт'), ...columns().map(([, name]) => name)],
         ...r.students.map((x) => [x.name, ...columns().map(([k]) => x[k])]),
@@ -94,7 +99,7 @@ export const Report = () => {
     );
   return html`
     <${Head} title=${t('Отчёт за месяц', 'Бір айлық есеп')} lead=${t('Уроки, посещаемость и оплаты. Считается само.', 'Сабақтар, қатысу және төлемдер. Өзі есептеледі.')}>
-      <button type="button" class="btn glassy" disabled=${!r?.students.length} onClick=${save}><${Icon} name="download" /><span>${t('Таблица Excel', 'Excel кестесі')}</span></button>
+      <button type="button" class="btn glassy" disabled=${!ready || !r.students.length} onClick=${save}><${Icon} name="download" /><span>${t('Таблица Excel', 'Excel кестесі')}</span></button>
     <//>
     <div class="filters">
       <div class="week-nav">
@@ -116,12 +121,12 @@ export const Report = () => {
       r &&
       !failed &&
       html`
-      <div class=${'report' + (r.month === month && r.teacher === teacher ? '' : ' old')}>
+      <div class=${'report' + (ready ? '' : ' old')}>
         <div class="stats">
           <div class="card glass stat"><b class="big">${r.months.at(-1).lessons}</b><span>${t('проведено уроков', 'сабақ өтті')}</span></div>
-          <div class="card glass stat"><b class="big">${visits ? Math.round((sum(r.students, 'here') / visits) * 100) : 0}<small>%</small></b><span>${t('посещаемость', 'қатысу')}</span></div>
+          <div class="card glass stat"><b class="big">${visits ? html`${Math.round((sum(r.students, 'here') / visits) * 100)}<small>%</small>` : html`<span aria-hidden="true">-</span><span class="sr">${t('уроков не было', 'сабақ болған жоқ')}</span>`}</b><span>${t('посещаемость', 'қатысу')}</span></div>
           <div class="card glass stat"><b class="big">${sum(r.students, 'reviewed')}</b><span>${t('разобрано записей', 'жазба талданды')}</span></div>
-          <div class="card glass stat"><b class="big">${compact(r.months.at(-1).income)}</b><span>${t('получено, ₸', 'түсті, ₸')}</span></div>
+          <div class="card glass stat"><b class="big">${income}${unit && html`<small> ${unit}</small>`}</b><span>${t('получено, ₸', 'түсті, ₸')}</span></div>
         </div>
         <div class="cols even">
           <${Bars} title=${t('Получено за полгода, тыс. ₸', 'Жарты жылда түскені, мың ₸')} months=${r.months} field="income" text=${money} short=${thousands} />

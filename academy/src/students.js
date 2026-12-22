@@ -12,6 +12,7 @@ import {
   html,
   Icon,
   money,
+  numberOf,
   phoneText,
   plural,
   startOf,
@@ -171,7 +172,7 @@ const NewStudent = ({ s, onClose }) => {
     },
     async (v, fail) => {
       const body = { name: v.name, phone: v.phone, program: v.program, note: v.note, ...placeOf(v) };
-      if (v.paid) body.package = { lessons: Number(v.lessons || NaN), amount: Number(v.amount || 0), paid_on: v.paid_on };
+      if (v.paid) body.package = { lessons: numberOf(v.lessons), amount: numberOf(v.amount), paid_on: v.paid_on };
       const out = await change('POST', '/students', body, { onError: fail });
       if (out) setMade({ ...out, name: v.name.trim(), phone: v.phone });
     },
@@ -199,7 +200,7 @@ const NewStudent = ({ s, onClose }) => {
         <${Place} form=${form} groups=${groups} busy=${takenBy(s)} onSolo=${solo} />
         <${Check} checked=${form.v.paid} onChange=${(on) => form.set('paid', on)}>${t('Уроки уже оплачены', 'Сабақтар төленген')}<//>
         ${form.v.paid && html`<${PackageFields} form=${form} />`}
-        <${Area} form=${form} name="note" label=${t('Заметка для себя', 'Өзіме ескертпе')} optional=${true} hint=${t('Ученица её не видит.', 'Шәкірт оны көрмейді.')} rows=${2} maxlength="2000" />
+        <${Area} form=${form} name="note" label=${t('Заметка для себя', 'Өзіме ескертпе')} optional=${true} hint=${t('Ученица её не видит.', 'Шәкірт оны көрмейді.')} rows=${2} max=${2000} />
         <div class="actions end"><${Submit} form=${form}>${t('Добавить и получить ссылку', 'Қосып, сілтеме алу')}<//></div>
       </form>
     <//>
@@ -251,7 +252,7 @@ const EditStudent = ({ s, x, note, onClose }) => {
         </div>
         <${Select} form=${form} name="program" label=${t('Программа', 'Бағдарлама')} options=${Object.entries(programs())} />
         <${Place} form=${form} groups=${groups} busy=${takenBy(s, x.class_id)} changing=${true} />
-        <${Area} form=${form} name="note" label=${t('Заметка для себя', 'Өзіме ескертпе')} optional=${true} hint=${t('Ученица её не видит.', 'Шәкірт оны көрмейді.')} maxlength="2000" />
+        <${Area} form=${form} name="note" label=${t('Заметка для себя', 'Өзіме ескертпе')} optional=${true} hint=${t('Ученица её не видит.', 'Шәкірт оны көрмейді.')} max=${2000} />
         <div class="actions end"><${Submit} form=${form}>${t('Сохранить', 'Сақтау')}<//></div>
       </form>
     <//>
@@ -261,8 +262,8 @@ const EditStudent = ({ s, x, note, onClose }) => {
 /* ───── packages of lessons ───── */
 const PackageFields = ({ form }) => html`
   <div class="three">
-    <${Input} form=${form} name="lessons" label=${t('Уроков', 'Сабақ саны')} type="number" inputmode="numeric" min="1" max="200" />
-    <${Input} form=${form} name="amount" label=${t('Сумма, ₸', 'Сомасы, ₸')} type="number" inputmode="numeric" min="0" step="500" />
+    <${Input} form=${form} name="lessons" label=${t('Уроков', 'Сабақ саны')} type="text" inputmode="numeric" maxlength="3" />
+    <${Input} form=${form} name="amount" label=${t('Сумма, ₸', 'Сомасы, ₸')} type="text" inputmode="numeric" maxlength="12" />
     <${Input} form=${form} name="paid_on" label=${t('Оплачено', 'Төленген күні')} type="date" />
   </div>
 `;
@@ -273,7 +274,7 @@ const AddPackage = ({ x, solo, onClose }) => {
     const ok = await change(
       'POST',
       `/students/${x.id}/packages`,
-      { lessons: Number(v.lessons || NaN), amount: Number(v.amount || 0), paid_on: v.paid_on },
+      { lessons: numberOf(v.lessons), amount: numberOf(v.amount), paid_on: v.paid_on },
       { onError: fail, done: t('Оплата записана.', 'Төлем жазылды.') },
     );
     if (ok) onClose();

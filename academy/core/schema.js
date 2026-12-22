@@ -169,6 +169,9 @@ export const MIGRATIONS = [
   ) WITHOUT ROWID;
   ALTER TABLE students ADD COLUMN goal INTEGER NOT NULL DEFAULT 15;      -- minutes of reading a day
   ALTER TABLE students ADD COLUMN letters TEXT NOT NULL DEFAULT '{}';    -- the trainer: { letter: 0-3 }
+  ALTER TABLE assignments ADD COLUMN done_at INTEGER;
+  UPDATE assignments SET done_at = COALESCE((SELECT MAX(s.reviewed_at) FROM submissions s WHERE s.assignment_id = assignments.id), created_at)
+    WHERE status = 'done';
   ALTER TABLE attendance ADD COLUMN wishes TEXT NOT NULL DEFAULT '[]';   -- other times she asks for
   ALTER TABLE attendance ADD COLUMN refused_at INTEGER;                  -- none of them suits the teacher
   ALTER TABLE users ADD COLUMN calendar TEXT;                            -- the secret in the address of her calendar
@@ -212,6 +215,11 @@ export const MIGRATIONS = [
   `,
 ];
 
+/** The version of a database that already has something in it and is about to be changed by this program, or 0. */
+export const outdated = (db) => {
+  const { user_version: from } = db.get('PRAGMA user_version');
+  return from < MIGRATIONS.length ? from : 0;
+};
 export const migrate = (db) => {
   db.exec('PRAGMA foreign_keys = ON');
   const from = db.get('PRAGMA user_version').user_version;

@@ -43,7 +43,8 @@ export const text = (v, field, { min = 0, max = 200 } = {}) => {
   if (v === undefined || v === null) v = '';
   if (typeof v !== 'string') throw bad(field);
   const s = v.replace(/\r\n/g, '\n').trim();
-  if (s.length < min || s.length > max) throw bad(field);
+  if (s.length < min) throw bad(field);
+  if (s.length > max) throw new Fail(400, 'invalid', { field, max });
   return s;
 };
 export const int = (v, field, min, max) => {

@@ -1,6 +1,6 @@
 /* Announcements: the teacher writes a few words to everybody or to one group, students see them on their first screen. */
-import { change, clock, dateShort, DAY, dayOf, dueText, html, Icon, t, useState } from './lib.js';
-import { Action, Area, Confirm, Dialog, Input, Select, Submit, useForm } from './ui.js';
+import { cap, change, clock, dateShort, DAY, dayOf, dueText, html, Icon, t, useState } from './lib.js';
+import { Action, Area, Confirm, Dialog, Input, Select, Submit, useForm, Words } from './ui.js';
 
 /** What a student has not read yet, on top of her first screen. */
 export const FreshNews = ({ s }) =>
@@ -10,9 +10,9 @@ export const FreshNews = ({ s }) =>
       (n) => html`
         <article key=${n.id} class="card glass news" data-news=${n.id}>
           <p class="eyebrow">${t('Объявление', 'Хабарландыру')}</p>
-          <p class="pre">${n.text}</p>
+          <${Words} text=${n.text} />
           <div class="actions">
-            <${Action} class="btn sm" icon="check" run=${() => change('POST', `/news/${n.id}/seen`)}>${t('Понятно', 'Түсінікті')}<//>
+            <${Action} class="btn sm" icon="check" run=${() => change('POST', `/news/${n.id}/seen`, undefined, { onError: (err) => err.status === 404 /* taken back meanwhile: it goes from the screen */ })}>${t('Понятно', 'Түсінікті')}<//>
             <span class="hint">${s.teacher.name}, ${dateShort(n.created_at)}</span>
           </div>
         </article>
@@ -25,7 +25,7 @@ export const ReadNews = ({ s }) => {
     list.length > 0 &&
     html`<details class="card glass more">
       <summary>${t('Объявления', 'Хабарландырулар')}</summary>
-      ${list.map((n) => html`<div key=${n.id} class="news-old"><p class="pre">${n.text}</p><p class="hint">${dateShort(n.created_at)}</p></div>`)}
+      ${list.map((n) => html`<div key=${n.id} class="news-old"><${Words} text=${n.text} /><p class="hint">${dateShort(n.created_at)}</p></div>`)}
     </details>`
   );
 };
@@ -47,7 +47,7 @@ const NewNews = ({ s, onClose }) => {
   return html`
     <${Dialog} title=${t('Новое объявление', 'Жаңа хабарландыру')} onClose=${onClose}>
       <form class="form" onSubmit=${form.submit} novalidate>
-        <${Area} form=${form} name="text" label=${t('Что сказать', 'Не айту керек')} rows=${4} maxlength="1000" placeholder=${t('Например: в пятницу уроков не будет', 'Мысалы: жұма күні сабақ болмайды')} />
+        <${Area} form=${form} name="text" label=${t('Что сказать', 'Не айту керек')} rows=${4} max=${1000} placeholder=${t('Например: в пятницу уроков не будет', 'Мысалы: жұма күні сабақ болмайды')} />
         ${groups.length > 0 && html`<${Select} form=${form} name="class_id" label=${t('Кому', 'Кімге')} options=${[['', t('Всем ученицам', 'Барлық шәкіртке')], ...groups.map((g) => [g.id, g.title])]} />`}
         <${Input} form=${form} name="until" label=${t('Показывать до', 'Қай күнге дейін көрсету')} type="date" min=${dayOf(clock())} />
         <div class="actions end"><${Submit} form=${form}>${t('Опубликовать', 'Жариялау')}<//></div>
@@ -74,11 +74,22 @@ export const News = ({ s }) => {
               const group = n.class_id && s.classes.find((c) => c.id === n.class_id)?.title;
               return html`
                 <div key=${n.id} class="news-old" data-news=${n.id}>
-                  <p class="pre">${n.text}</p>
+                  <${Words} text=${n.text} />
                   <div class="row">
                     <p class="hint">
-                      ${group ? group + ', ' : ''}${dueText(n.until)}.${' '}
-                      ${not.length ? t(`Прочитали ${people.length - not.length} из ${people.length}. Ещё нет: ${not.map((x) => x.name).join(', ')}`, `${people.length} шәкірттің ${people.length - not.length} оқыды. Әлі оқымаған: ${not.map((x) => x.name).join(', ')}`) : t('Прочитали все.', 'Барлығы оқыды.')}
+                      ${group ? group + '. ' : ''}${t(`Видно ${dueText(n.until)}.`, `${cap(dueText(n.until))} көрінеді.`)}${' '}
+                      ${
+                        !people.length
+                          ? group
+                            ? t('В группе пока нет учениц.', 'Топта әзірге шәкірт жоқ.')
+                            : t('Учениц пока нет.', 'Әзірге шәкірт жоқ.')
+                          : not.length
+                            ? t(
+                                `Прочитали ${people.length - not.length} из ${people.length}. Ещё нет: ${not.map((x) => x.name).join(', ')}.`,
+                                `Оқығаны: ${people.length - not.length} / ${people.length}. Әлі оқымаған: ${not.map((x) => x.name).join(', ')}.`,
+                              )
+                            : t('Прочитали все.', 'Барлығы оқыды.')
+                      }
                     </p>
                     <button type="button" class="round small" aria-label=${t('Убрать объявление', 'Хабарландыруды алып тастау')} onClick=${() => show(n)}><${Icon} name="trash" /></button>
                   </div>

@@ -99,7 +99,7 @@ describe('teacher tools', { concurrency: 3, timeout: 60000 }, () => {
     await page.locator('.day.today .event', { hasText: 'Амина' }).click();
     await page.button('Перенести').click();
     await page.dialog.getByLabel('Время, Астана').fill('13:20');
-    await page.getByText('В это время уже есть урок: Айша').waitFor();
+    await page.getByText('Это время занято: Айша, 13:00.').waitFor();
     await page.dialog.getByLabel('Время, Астана').fill('16:30');
     await save(page, 'Перенести');
     await page.toast('Урок перенесён');
@@ -107,7 +107,7 @@ describe('teacher tools', { concurrency: 3, timeout: 60000 }, () => {
     await her.getByText('Сегодня, 16:30').waitFor();
     await her.getByText('Урок перенесён на это время').waitFor();
 
-    await her.button('Не смогу прийти').click();
+    await her.locator('.lesson').getByRole('button', { name: 'Перенести или пропустить' }).click();
     await her.getByText('До урока меньше 24 часов').waitFor();
     await her.dialog.getByLabel(/^Что случилось/).fill('Поездка, можно в субботу');
     await her.button('Предупредить устазу').click();

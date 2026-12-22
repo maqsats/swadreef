@@ -6,8 +6,8 @@ import { date, dateOf, DAY, dayStart, Fail, newId, text } from './lib.js';
 import { classesOf } from './lessons.js';
 import { announce } from './news.js';
 
-export const breaksOf = (ctx) =>
-  ctx.db.all('SELECT id, first, last FROM breaks WHERE teacher_id = ? AND last >= ? ORDER BY first', ctx.user.id, dateOf(ctx.now));
+export const breaksOf = (ctx, teacherId) =>
+  ctx.db.all('SELECT id, first, last FROM breaks WHERE teacher_id = ? AND last >= ? ORDER BY first', teacherId, dateOf(ctx.now));
 
 const startOf = (day) => dayStart(Date.parse(day + 'T12:00:00Z'));
 
@@ -59,7 +59,8 @@ export const routes = [
       return ctx.db.tx(() => {
         /* not where another lesson of the class has taken the time since */
         const { changes } = ctx.db.run(
-          `UPDATE lessons SET status = 'planned' WHERE break_id = ? AND status = 'cancelled' AND starts_at > ? AND NOT EXISTS
+          `UPDATE lessons SET status = 'planned' WHERE break_id = ? AND status = 'cancelled' AND starts_at > ?
+             AND class_id IN (SELECT id FROM classes WHERE archived_at IS NULL) AND NOT EXISTS
              (SELECT 1 FROM lessons o WHERE o.class_id = lessons.class_id AND o.starts_at = lessons.starts_at AND o.status <> 'cancelled')`,
           id,
           ctx.now,

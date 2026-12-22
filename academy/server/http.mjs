@@ -7,7 +7,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, relative, sep } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { gzip, gzipSync } from 'node:zlib';
 import { MAX_FILE } from '../core/homework.js';
 
 const TYPES = {
@@ -78,6 +79,9 @@ const readBody = (req, limit) =>
     req.on('close', () => req.complete || reject(new Error('cut off')));
   });
 
+const squeeze = promisify(gzip);
+const takesGzip = (req) => /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+
 const cookieOf = (req, name) => {
   for (const part of (req.headers.cookie ?? '').split(';')) {
     const i = part.indexOf('=');
@@ -110,9 +114,19 @@ export const createWeb = ({ core, dist, baseUrl, trustProxy = false, log = conso
   };
 
   const api = async (req, res, url) => {
-    const send = (status, json, headers = {}) => {
-      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });
-      res.end(JSON.stringify(json));
+    const send = async (status, json, headers = {}) => {
+      let body = Buffer.from(JSON.stringify(json));
+      const zip = body.length > 4096 && takesGzip(req);
+      if (zip) body = await squeeze(body);
+      res.writeHead(status, {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+        'content-length': body.length,
+        vary: 'accept-encoding',
+        ...(zip ? { 'content-encoding': 'gzip' } : {}),
+        ...headers,
+      });
+      res.end(body);
     };
     const changes = req.method !== 'GET' && req.method !== 'HEAD';
     if (changes && req.headers['x-academy'] !== '1') return send(403, { error: 'forbidden' });
@@ -195,7 +209,7 @@ export const createWeb = ({ core, dist, baseUrl, trustProxy = false, log = conso
     if (!f) return res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not found');
     const headers = { 'content-type': f.type, 'cache-control': f.cache, etag: f.etag, vary: 'accept-encoding' };
     if (req.headers['if-none-match'] === f.etag) return res.writeHead(304, headers).end();
-    const zip = f.gzip && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+    const zip = f.gzip && takesGzip(req);
     const body = zip ? f.gzip : f.body;
     res.writeHead(200, { ...headers, 'content-length': body.length, ...(zip ? { 'content-encoding': 'gzip' } : {}) });
     res.end(req.method === 'HEAD' ? undefined : body);

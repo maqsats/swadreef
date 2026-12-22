@@ -208,7 +208,7 @@ export const routes = [
       const a = myAssignment(ctx, id);
       if (a.audio) throw new Fail(409, 'recording_needed');
       ctx.db.tx(() => {
-        ctx.db.run("UPDATE assignments SET status = 'done' WHERE id = ?", id);
+        ctx.db.run("UPDATE assignments SET status = 'done', done_at = ? WHERE id = ? AND status <> 'done'", ctx.now, id);
         activeToday(ctx, ctx.user.id);
       });
       return {};
@@ -251,7 +251,13 @@ export const routes = [
         throw new Fail(400, 'review_reason');
       ctx.db.tx(() => {
         ctx.db.run('UPDATE submissions SET review = ?, draft = NULL, reviewed_at = ? WHERE id = ?', JSON.stringify(r), ctx.now, id);
-        ctx.db.run('UPDATE assignments SET status = ? WHERE id = ?', r.verdict === 'ok' ? 'done' : 'redo', s.assignment_id);
+        const ok = r.verdict === 'ok';
+        ctx.db.run(
+          'UPDATE assignments SET status = ?, done_at = ? WHERE id = ?',
+          ok ? 'done' : 'redo',
+          ok ? ctx.now : null,
+          s.assignment_id,
+        );
       });
       return {};
     },

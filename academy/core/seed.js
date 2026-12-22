@@ -198,7 +198,7 @@ export const seed = async ({ db, files, passwords, now, lang = 'ru' }) => {
   const give = (homework, s, status, dueIn, ticks = [], daysAgo = 2) => {
     const id = newId();
     db.run(
-      'INSERT INTO assignments VALUES (?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO assignments (id, homework_id, student_id, due, status, ticks, created_at, done_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       id,
       homework,
       s,
@@ -206,6 +206,7 @@ export const seed = async ({ db, files, passwords, now, lang = 'ru' }) => {
       status,
       JSON.stringify(ticks),
       now - daysAgo * DAY,
+      status === 'done' ? now + dueIn * DAY : null,
     );
     return id;
   };

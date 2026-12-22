@@ -171,4 +171,6 @@ front (Caddy, nginx): browsers allow the microphone only over HTTPS. nginx needs
 | `TRUST_PROXY` | off                     | `1` when a proxy in front sets `X-Forwarded-For` (limits on sign-in tries) |
 
 - Backup: `node academy/server/index.mjs backup copy.db` while it runs, and copy `DATA_DIR/files` too.
+- Update: start the new version on the same `DATA_DIR`. If the database has to change, a copy of the old one is left there first,
+  as `before-update-<version>.db`.
 - A teacher forgot her password: `node academy/server/index.mjs link <her phone or email>` prints a new link.

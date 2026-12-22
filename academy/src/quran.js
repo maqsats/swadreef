@@ -127,12 +127,22 @@ export const surahName = (n) => surah(n)[getLang()];
 const ORDER = [SURAHS[0], ...SURAHS.slice(1).reverse()];
 /* Kazakh letters are often typed with a Russian keyboard */
 const TYPED = { ё: 'е', ә: 'а', і: 'и', ң: 'н', ғ: 'г', ү: 'у', ұ: 'у', қ: 'к', ө: 'о', һ: 'х' };
-const plain = (s) => s.toLowerCase().replace(/[ёәіңғүұқөһ]/g, (c) => TYPED[c]).replace(/[^\p{L}\d]/gu, ''); // prettier-ignore
+/* names are heard, so what sounds the same is the same: Йасин is Ясин, Мулк is Мульк, and hamza is seldom typed */
+const plain = (s) =>
+  s
+    .toLowerCase()
+    .replace(/[ёәіңғүұқөһ]/g, (c) => TYPED[c])
+    .replace(/й?а/g, 'а')
+    .replace(/я/g, 'а')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 0x660)
+    .replace(/[ьъ]|[^\p{L}\d]/gu, '');
 export const findSurahs = (words) => {
   const what = plain(words);
   if (!what) return ORDER;
-  if (/^\d+$/.test(what)) return ORDER.filter((s) => String(s.n).startsWith(what)).sort((a, b) => a.n - b.n);
-  return ORDER.filter((s) => plain(s.ru).includes(what) || plain(s.kk).includes(what) || s.ar.includes(words.trim()));
+  const number = /^(?:сура|суре)?0*(\d+)$/.exec(what)?.[1];
+  if (number) return ORDER.filter((s) => String(s.n).startsWith(number)).sort((a, b) => a.n - b.n);
+  return ORDER.filter((s) => [s.ru, s.kk, s.ar].some((name) => plain(name).includes(what)));
 };
 
 /* The letter, its name, the point it is articulated from (see content/makhraj.js of the site), and letters it is taken for */
@@ -158,7 +168,7 @@ zah | ظ | зо | за | 13 | tah dhal dad zay
 ain | ع | айн | айн | 2 | ghain hamza hah
 ghain | غ | гайн | ғайн | 3 | ain khah fa
 fa | ف | фа | фә | 14 | qaf waw ghain
-qaf | ق | каф | қаф | 4 | kaf fa ghain
+qaf | ق | қоф | қоф | 4 | kaf fa ghain
 kaf | ك | кяф | кәф | 5 | qaf lam
 lam | ل | лям | ләм | 8 | alif kaf noon
 meem | م | мим | мим | 15 | noon waw ba

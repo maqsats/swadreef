@@ -47,6 +47,7 @@ const closeClass = (ctx, id) => {
   reschedule(ctx, id, []);
   ctx.db.run("UPDATE lessons SET status = 'cancelled' WHERE class_id = ? AND status = 'planned' AND starts_at > ?", id, ctx.now);
   ctx.db.run('UPDATE classes SET archived_at = ? WHERE id = ?', ctx.now, id);
+  ctx.db.run('DELETE FROM news WHERE class_id = ?', id);
 };
 
 /* She leaves her class: lessons that have passed without a mark stay hers, so they can still be marked */

@@ -105,10 +105,10 @@ export const createCore = ({ db, files, passwords, now = Date.now, log = () => {
     db.run('DELETE FROM invites WHERE expires_at < ?', t);
     db.run('DELETE FROM attempts WHERE until < ?', t);
     const orphans = db.all(
-      `SELECT id FROM files f WHERE created_at < ?
-         AND NOT EXISTS (SELECT 1 FROM submissions s WHERE s.file_id = f.id
-                          OR json_extract(s.review, '$.voice.file_id') = f.id OR json_extract(s.draft, '$.voice.file_id') = f.id)
-         AND NOT EXISTS (SELECT 1 FROM materials m WHERE m.file_id = f.id)`,
+      `WITH used AS (SELECT file_id AS id FROM submissions UNION ALL SELECT file_id FROM materials
+                     UNION ALL SELECT json_extract(review, '$.voice.file_id') FROM submissions
+                     UNION ALL SELECT json_extract(draft, '$.voice.file_id') FROM submissions)
+       SELECT id FROM files WHERE created_at < ? AND id NOT IN (SELECT id FROM used WHERE id IS NOT NULL)`,
       t - DAY,
     );
     for (const { id } of orphans) {

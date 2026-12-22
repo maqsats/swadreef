@@ -23,7 +23,7 @@ import {
 } from './lib.js';
 import { api, upload } from './api.js';
 import { Moments, Player, RecordingNow, useRecorder } from './audio.js';
-import { Check, Confirm, Dialog, Empty, Head, Input, People, Seg, Submit, useForm } from './ui.js';
+import { Check, Confirm, Dialog, Empty, Head, Input, lengthText, People, Seg, Submit, useForm } from './ui.js';
 import { errorText, marks, taskStatus } from './text.js';
 import { groupBy } from '../core/lib.js';
 
@@ -531,6 +531,7 @@ const ReviewForm = ({ s, q }) => {
         <div class="field">
           <label for="comment">${t('Комментарий', 'Пікір')}</label>
           <textarea class="input" id="comment" rows="4" maxlength="3000" value=${v.comment} onInput=${(e) => set({ comment: e.target.value })}></textarea>
+          ${lengthText(v.comment, 3000) && html`<p class="hint">${lengthText(v.comment, 3000)}</p>`}
           <div class="pills">
             ${praise().map((x) => html`<button key=${x} type="button" class="pill-btn" onClick=${() => set({ comment: (v.comment.trim() + ' ' + x).trim() })}>${x}</button>`)}
           </div>

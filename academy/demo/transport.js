@@ -59,7 +59,7 @@ const openBox = async () => {
 
 /* ───── the database with the methods the core expects ───── */
 const wrap = (sqlite3) => {
-  const raw = new sqlite3.oo1.DB(':memory:');
+  let raw = new sqlite3.oo1.DB(':memory:');
   const { capi, wasm: heap } = sqlite3;
   const kept = new Map();
   /* the core uses ?1 more than once in a statement: values are given by their number, as in node:sqlite */
@@ -103,6 +103,12 @@ const wrap = (sqlite3) => {
       const p = heap.allocFromTypedArray(bytes);
       const flags = capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_RESIZEABLE;
       raw.checkRc(capi.sqlite3_deserialize(raw.pointer, 'main', p, bytes.length, bytes.length, flags));
+    },
+    /** An empty one instead of a damaged one, in which nothing works any more. */
+    renew: () => {
+      forget();
+      raw.close();
+      raw = new sqlite3.oo1.DB(':memory:');
     },
   };
 };
@@ -191,9 +197,15 @@ const open = async () => {
   const db = wrap(sqlite3);
   ready = { db, files, box };
   await alone(async () => {
-    /* a copy that cannot be read is no reason to stay closed */
-    await catchUp(Date.now() - FRESH).catch(() => start(document.documentElement.lang));
-    ready.core ??= createCore({ db, files, passwords, log: console.error });
+    try {
+      await catchUp(Date.now() - FRESH);
+      ready.core ??= createCore({ db, files, passwords, log: console.error });
+      db.get('SELECT COUNT(*) FROM users'); // a damaged copy shows itself only when it is read
+    } catch {
+      /* ... and is no reason to stay closed */
+      db.renew();
+      await start(document.documentElement.lang);
+    }
   });
   return { send };
 };

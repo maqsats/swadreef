@@ -18,7 +18,7 @@ import {
   whatsapp,
 } from './lib.js';
 import { Action, Area, Confirm, Dialog, Input, Out, Submit, useForm } from './ui.js';
-import { AddSurah, AyahsForm, Heard, knownText, minutesText, ReadingCalendar, SurahRow, weekOf } from './reading.js';
+import { AddSurah, AyahsForm, ayahsText, Heard, knownText, minutesText, ReadingCalendar, SurahRow, weekOf } from './reading.js';
 import { Certificates } from './papers.js';
 import { surah, surahName } from './quran.js';
 import { LetterMap } from './trainer.js';
@@ -53,7 +53,15 @@ export const ByHeartOf = ({ x, d }) => {
   const [dialog, show] = useState(null); // 'add' or a surah's number
   const close = () => show(null);
   const one = d.surahs.find((y) => y.surah === dialog);
-  const put = (n, ayahs, heard, done, fail) => change('PUT', `/students/${x.id}/surahs/${n}`, { ayahs, heard }, { onError: fail, done });
+  const put = (n, ayahs, done, fail) => change('PUT', `/students/${x.id}/surahs/${n}`, { ayahs }, { onError: fail, done });
+  const accept = (n, ayahs, fail) =>
+    change(
+      'POST',
+      `/students/${x.id}/surahs/${n}/heard`,
+      { ayahs },
+      { onError: fail, done: t('Принято. Ученица увидит отметку.', 'Қабылданды. Шәкірт белгіні көреді.') },
+    );
+  const ask = t('Сколько аятов приняли с начала суры', 'Сүренің басынан неше аят қабылдадыңыз');
   return html`
     <section class="card glass" aria-labelledby="heart-h">
       <div class="row">
@@ -67,10 +75,11 @@ export const ByHeartOf = ({ x, d }) => {
               ${d.surahs.map(
                 (y) => html`
                   <${SurahRow} key=${y.surah} x=${y} onOpen=${x.archived ? null : () => show(y.surah)}>
+                    <${Heard} x=${y} />
                     ${
-                      y.heard < y.ayahs && !x.archived
-                        ? html`<${Action} class="btn sm glassy" icon="check" aria-label=${t(`Принять: ${surahName(y.surah)}`, `Қабылдау: ${surahName(y.surah)}`)} run=${() => put(y.surah, y.ayahs, y.ayahs, t('Принято. Ученица увидит отметку.', 'Қабылданды. Шәкірт белгіні көреді.'))}>${t('Принять', 'Қабылдау')}<//>`
-                        : html`<${Heard} x=${y} />`
+                      y.heard < y.ayahs &&
+                      !x.archived &&
+                      html`<${Action} class="btn sm glassy" icon="check" aria-label=${t(`Принять: ${surahName(y.surah)}, ${ayahsText(y.ayahs)}`, `Қабылдау: ${surahName(y.surah)}, ${ayahsText(y.ayahs)}`)} run=${() => accept(y.surah, y.ayahs)}>${t('Принять', 'Қабылдау')}<//>`
                     }
                   <//>
                 `,
@@ -79,14 +88,17 @@ export const ByHeartOf = ({ x, d }) => {
           : html`<p class="hint">${t('Сур пока нет. Их добавляет ученица, или вы сами, когда послушаете.', 'Әзірге сүре жоқ. Оларды шәкірт қосады немесе тыңдағаннан кейін өзіңіз қосасыз.')}</p>`
       }
     </section>
-    ${dialog === 'add' && html`<${AddSurah} taken=${d.surahs.map((y) => y.surah)} send=${(n, ayahs, fail) => put(n, ayahs, ayahs, t('Сура добавлена и принята.', 'Сүре қосылып, қабылданды.'), fail)} onClose=${close} />`}
+    ${dialog === 'add' && html`<${AddSurah} taken=${d.surahs.map((y) => y.surah)} ask=${ask} send=${(n, ayahs, fail) => put(n, ayahs, t('Сура добавлена и принята.', 'Сүре қосылып, қабылданды.'), fail)} onClose=${close} />`}
     ${
       one &&
       html`<${Dialog} key=${one.surah} title=${surahName(one.surah)} onClose=${close}>
       <p class="arabic" lang="ar" dir="rtl">${surah(one.surah).ar}</p>
-      <p class="hint">${t('Сохраняя, вы принимаете эти аяты.', 'Сақтаған кезде бұл аяттарды қабылдайсыз.')}</p>
-      <${AyahsForm} n=${one.surah} known=${one.ayahs} label=${t('Принять', 'Қабылдау')} send=${async (n, fail) => (await put(one.surah, n, n, t('Принято. Ученица увидит отметку.', 'Қабылданды. Шәкірт белгіні көреді.'), fail)) && close()}>
-        <${Action} class="link" icon="trash" run=${async () => (await put(one.surah, 0, 0, t('Сура убрана из списка.', 'Сүре тізімнен алынды.'))) && close()}>${t('Убрать из списка', 'Тізімнен алу')}<//>
+      <p class="hint">
+        ${t(`Ученица знает: ${ayahsText(one.ayahs)}.`, `Шәкірт білетіні: ${ayahsText(one.ayahs)}.`)}
+        ${' '}${one.heard ? t(`Принято: ${ayahsText(one.heard)}.`, `Қабылданғаны: ${ayahsText(one.heard)}.`) : t('Вы ещё не принимали.', 'Сіз әлі қабылдаған жоқсыз.')}
+      </p>
+      <${AyahsForm} n=${one.surah} known=${one.ayahs} ask=${ask} label=${t('Принять', 'Қабылдау')} send=${async (n, fail) => (await accept(one.surah, n, fail)) && close()}>
+        <${Action} class="link" icon="trash" run=${async () => (await put(one.surah, 0, t('Сура убрана из списка.', 'Сүре тізімнен алынды.'))) && close()}>${t('Убрать из списка', 'Тізімнен алу')}<//>
       <//>
     <//>`
     }
@@ -111,7 +123,7 @@ const Give = ({ x, onClose }) => {
       <form class="form" onSubmit=${form.submit} novalidate>
         <${Input} form=${form} name="title" label=${t('За что', 'Не үшін')} type="text" maxlength="120" />
         <div class="pills">${ideas.map((text) => html`<button key=${text} type="button" class="pill-btn" onClick=${() => form.set('title', text)}>${text}</button>`)}</div>
-        <${Area} form=${form} name="note" label=${t('Несколько слов', 'Бірнеше сөз')} optional=${true} maxlength="400" />
+        <${Area} form=${form} name="note" label=${t('Несколько слов', 'Бірнеше сөз')} optional=${true} max=${400} />
         <${Input} form=${form} name="issued_on" label=${t('Дата', 'Күні')} type="date" max=${dayOf(clock())} />
         <div class="actions end"><${Submit} form=${form}>${t('Выдать', 'Беру')}<//></div>
       </form>
@@ -152,7 +164,8 @@ export const CertificatesOf = ({ x, d }) => {
 /* ───── a message with the words ready ───── */
 export const Write = ({ s, x, onClose }) => {
   const c = s.classes.find((y) => y.id === x.class_id);
-  const next = s.lessons.find((l) => l.class_id === x.class_id && l.status === 'planned' && l.starts_at > clock());
+  const comes = (l) => !l.people.find((p) => p.id === x.id)?.away_at;
+  const next = s.lessons.find((l) => l.class_id === x.class_id && l.status === 'planned' && l.starts_at > clock() && comes(l));
   const late = s.open.filter((a) => a.student_id === x.id && a.status !== 'sent' && daysTo(startOf(a.due)) <= 1);
   const { left, paid, used } = x.balance;
   const hello = t(`Ассаляму алейкум, ${x.name}!`, `Ассаламу алейкум, ${x.name}!`);
@@ -169,8 +182,8 @@ export const Write = ({ s, x, onClose }) => {
       'task',
       t('Напомнить о задании', 'Тапсырма туралы еске салу'),
       t(
-        `${hello} Жду ваше чтение: ${late.map((a) => a.title).join('; ')}. Если что-то не получается, напишите мне.`,
-        `${hello} Оқуыңызды күтемін: ${late.map((a) => a.title).join('; ')}. Бір нәрсе шықпай жатса, маған жазыңыз.`,
+        `${hello} ${late.every((a) => a.audio) ? 'Жду ваше чтение' : 'Напоминаю о задании'}: ${late.map((a) => a.title).join('; ')}. Если что-то не получается, напишите мне.`,
+        `${hello} ${late.every((a) => a.audio) ? 'Оқуыңызды күтемін' : 'Тапсырманы еске саламын'}: ${late.map((a) => a.title).join('; ')}. Бір нәрсе шықпай жатса, маған жазыңыз.`,
       ),
     ],
     left <= 1 &&

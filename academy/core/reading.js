@@ -4,7 +4,7 @@
  * A day counts for the streak when she wrote down minutes, sent a recording or repeated a surah on it. Days are
  * those of Astana, like everywhere in the academy.
  */
-import { DAY, dateOf, Fail, int, text } from './lib.js';
+import { date, DAY, dateOf, Fail, int, text } from './lib.js';
 import { AYAHS, LETTERS } from './quran.js';
 import { ownStudent } from './people.js';
 
@@ -51,26 +51,34 @@ export const readingOf = (ctx, studentId) => {
 
 /** heard: how many of the learned ayahs the teacher has listened to and accepted. */
 export const surahsOf = (ctx, studentId) =>
-  ctx.db.all('SELECT surah, ayahs, heard, next_on FROM surahs WHERE student_id = ? ORDER BY surah', studentId);
+  ctx.db.all('SELECT surah, ayahs, MIN(ayahs, heard) AS heard, next_on FROM surahs WHERE student_id = ? ORDER BY surah', studentId);
+
+/* the last week can still be written down; anything else, and what is no day at all, is closed */
+const openDay = (ctx, d) => {
+  if (d > day(ctx) || d <= day(ctx, -LATE)) throw new Fail(409, 'day_closed');
+  return date(d, 'day');
+};
 
 const surahOf = (n) => {
   if (!/^\d{1,3}$/.test(n) || !AYAHS[n - 1]) throw new Fail(404, 'not_found');
   return Number(n);
 };
 
-/* ayahs: how many she knows from the beginning of the surah; 0 takes it off the list */
+const known = (ctx, studentId, surah) => ctx.db.get('SELECT * FROM surahs WHERE student_id = ? AND surah = ?', studentId, surah);
+
+/* ayahs: how many she knows from the beginning of the surah; 0 takes it off the list. heard stays when it is not given */
 const learn = (ctx, studentId, surah, ayahs, heard) => {
   if (!ayahs) return ctx.db.run('DELETE FROM surahs WHERE student_id = ? AND surah = ?', studentId, surah);
-  const old = ctx.db.get('SELECT * FROM surahs WHERE student_id = ? AND surah = ?', studentId, surah);
-  /* new ayahs are weak: the whole surah is repeated often again */
-  const fresh = !old || ayahs > old.ayahs;
+  const old = known(ctx, studentId, surah);
+  /* new ayahs are weak: the whole surah is repeated often again. Not after a slip that has been corrected */
+  const fresh = !old || ayahs > Math.max(old.ayahs, old.heard);
   ctx.db.run(
     `INSERT INTO surahs (student_id, surah, ayahs, heard, step, next_on) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
      ON CONFLICT (student_id, surah) DO UPDATE SET ayahs = ?3, heard = ?4, step = ?5, next_on = ?6`,
     studentId,
     surah,
     ayahs,
-    Math.min(ayahs, heard ?? old?.heard ?? 0),
+    heard ?? old?.heard ?? 0,
     fresh ? 0 : old.step,
     fresh ? day(ctx, 1) : old.next_on,
   );
@@ -78,9 +86,26 @@ const learn = (ctx, studentId, surah, ayahs, heard) => {
 
 export const routes = [
   [
+    /* so many minutes more. The app never sends a sum: it may have an old one, from another device or another day */
+    'POST /reading/:day',
+    (ctx, { day: d }) => {
+      openDay(ctx, d);
+      ctx.db.run(
+        `INSERT INTO reading (student_id, day, minutes) VALUES (?1, ?2, ?3)
+         ON CONFLICT (student_id, day) DO UPDATE SET minutes = MIN(720, minutes + ?3)`,
+        ctx.user.id,
+        d,
+        int(ctx.body.minutes, 'minutes', 1, 720),
+      );
+      return ctx.db.get('SELECT minutes FROM reading WHERE student_id = ? AND day = ?', ctx.user.id, d);
+    },
+    { role: 'student' },
+  ],
+  [
+    /* a day as she writes it down herself */
     'PUT /reading/:day',
     (ctx, { day: d }) => {
-      if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > day(ctx) || d <= day(ctx, -LATE)) throw new Fail(409, 'day_closed');
+      openDay(ctx, d);
       const minutes = int(ctx.body.minutes, 'minutes', 0, 720);
       const note = text(ctx.body.note, 'note', { max: 200 });
       ctx.db.tx(() => {
@@ -121,8 +146,9 @@ export const routes = [
     /* she has recited it to herself. well: without mistakes */
     'POST /surahs/:n/repeat',
     (ctx, { n }) => {
-      const s = ctx.db.get('SELECT * FROM surahs WHERE student_id = ? AND surah = ?', ctx.user.id, surahOf(n));
+      const s = known(ctx, ctx.user.id, surahOf(n));
       if (!s) throw new Fail(404, 'not_found');
+      if (s.next_on > day(ctx)) throw new Fail(409, 'repeated'); // on her other device
       const well = ctx.body.well !== false;
       ctx.db.tx(() => {
         ctx.db.run(
@@ -139,13 +165,27 @@ export const routes = [
     { role: 'student' },
   ],
   [
-    /* the teacher has heard it, or adds what the student knew before she came */
+    /* the teacher has heard so many ayahs of a surah on the list. What the student knows beyond them stays */
+    'POST /students/:id/surahs/:n/heard',
+    (ctx, { id, n }) => {
+      ownStudent(ctx, id);
+      const surah = surahOf(n);
+      const old = known(ctx, id, surah);
+      if (!old) throw new Fail(404, 'not_found');
+      const heard = int(ctx.body.ayahs, 'ayahs', 1, AYAHS[surah - 1]);
+      learn(ctx, id, surah, Math.max(old.ayahs, heard), heard);
+      return {};
+    },
+    { role: 'teacher' },
+  ],
+  [
+    /* the teacher adds what she has heard and the student has not written down; 0 takes a surah off the list */
     'PUT /students/:id/surahs/:n',
     (ctx, { id, n }) => {
       ownStudent(ctx, id);
       const surah = surahOf(n);
       const ayahs = int(ctx.body.ayahs, 'ayahs', 0, AYAHS[surah - 1]);
-      learn(ctx, id, surah, ayahs, int(ctx.body.heard ?? 0, 'heard', 0, ayahs));
+      learn(ctx, id, surah, ayahs && Math.max(ayahs, known(ctx, id, surah)?.ayahs ?? 0), ayahs);
       return {};
     },
     { role: 'teacher' },

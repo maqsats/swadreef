@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { gunzipSync } from 'node:zlib';
+import { MIGRATIONS } from '../academy/core/schema.js';
 import { openDatabase } from '../academy/server/adapters.mjs';
 import { cleanUp, DIST, PASS, startAcademy, STUDENT, TEACHER, wav } from './academy-kit.mjs';
 
@@ -185,6 +187,53 @@ test('a file from a stranger is refused before it is taken in; one person cannot
   const res = await call('api/files?name=a', { method: 'POST', as: cookie, body: wav(1) });
   assert.equal(res.status, 200, 'the room is given back');
   assert.deepEqual(app.errors, []);
+});
+
+test('a long answer is sent compressed to who can read it', async () => {
+  const { cookie } = await signIn(TEACHER);
+  const ask = (path, encoding) =>
+    new Promise((resolve, reject) =>
+      request(app.url + path, { headers: { cookie, 'accept-encoding': encoding } }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ zip: res.headers['content-encoding'], body: Buffer.concat(chunks) }));
+      })
+        .on('error', reject)
+        .end(),
+    );
+  const plain = await ask('api/state', 'identity');
+  const packed = await ask('api/state', 'gzip, br');
+  assert.deepEqual([plain.zip, packed.zip], [undefined, 'gzip']);
+  assert.ok(packed.body.length < plain.body.length / 2);
+  assert.equal(JSON.parse(gunzipSync(packed.body)).role, 'teacher');
+  assert.equal((await ask('api/nothing', 'gzip')).zip, undefined, 'a short one is not worth it');
+});
+
+test('a new version leaves a copy of the old database; a backup changes nothing', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'academy-test-'));
+  const env = { ...process.env, DATA_DIR: dir, BASE_URL: 'https://academy.example.com' };
+  const at = (name) => join(dir, name);
+  const versionOf = (name) => {
+    const db = openDatabase(at(name));
+    const { user_version } = db.get('PRAGMA user_version');
+    db.close();
+    return user_version;
+  };
+  try {
+    const db = openDatabase(at('academy.db'));
+    db.exec(MIGRATIONS[0]);
+    db.exec(`PRAGMA user_version = 1;
+      INSERT INTO users VALUES ('t', 'teacher', 1, 'Ada Lovelace', '', '77019999999', 'secret', 1, NULL)`);
+    db.close();
+    await run(process.execPath, [INDEX, 'backup', at('copy.db')], { env });
+    assert.deepEqual([versionOf('academy.db'), versionOf('copy.db')], [1, 1]);
+    const { stdout } = await run(process.execPath, [INDEX, 'link', '77019999999'], { env });
+    assert.match(stdout, /before-update-1\.db/);
+    assert.deepEqual([versionOf('academy.db'), versionOf('before-update-1.db')], [MIGRATIONS.length, 1]);
+    assert.ok(!(await run(process.execPath, [INDEX, 'link', '77019999999'], { env })).stdout.includes('before-update'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('the program: first link, password link, backup, and a calm stop', async () => {

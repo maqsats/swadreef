@@ -45,6 +45,7 @@ const assignments = (ctx, studentId, since) => {
     due: a.due,
     status: a.status,
     created_at: a.created_at,
+    done_at: a.done_at,
     material_ids: json(a.materials),
     recordings: subs
       .filter((s) => s.assignment_id === a.id)
@@ -105,6 +106,7 @@ const studentState = (ctx) => {
     reading: readingOf(ctx, id),
     surahs: surahsOf(ctx, id),
     news: newsFor(ctx, id),
+    breaks: breaksOf(ctx, s.teacher_id),
     certificates: certificatesOf(ctx, id),
     assignments: assignments(ctx, id, ctx.now - 180 * DAY),
     materials: materialsOf(
@@ -218,7 +220,7 @@ const teacherState = (ctx) => {
       id,
     ),
     news: newsOf(ctx),
-    breaks: breaksOf(ctx),
+    breaks: breaksOf(ctx, id),
     /* earlier tasks, to give again without typing */
     recent: ctx.db
       .all(

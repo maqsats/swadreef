@@ -1,6 +1,6 @@
 /* What goes on paper: certificates, and a page about a student's month for her family. Printed, or saved as PDF by the browser. */
 import { api, cap, clock, DAY, dateLong, dateShort, dayOf, html, Icon, monthName, startOf, t, useApp, useEffect, useState } from './lib.js';
-import { Empty, Head, Meter, Seg } from './ui.js';
+import { Empty, Head, Meter, Seg, Words } from './ui.js';
 import { attendance, errorText, levels, passportPercent, programs, rules } from './text.js';
 import { Mark } from './sign-in.js';
 import { surah, surahName } from './quran.js';
@@ -12,7 +12,7 @@ export const Certificates = ({ list, children }) => html`
     ${list.map(
       (c) => html`
         <li key=${c.id} data-certificate=${c.id}>
-          <a class="history-text strong" href=${'#/certificate/' + c.id}><${Icon} name="award" /><span>${c.title}</span></a>
+          <a class="history-text strong" href=${'#/certificate/' + c.id}><${Icon} name="award" /><span dir="auto">${c.title}</span></a>
           <span class="hint">${dateShort(startOf(c.issued_on))}</span>
           ${children?.(c)}
         </li>
@@ -58,10 +58,10 @@ export const Certificate = ({ id }) => {
         <p class="arabic" lang="ar" dir="rtl">بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>
         <h2>${t('Сертификат', 'Сертификат')}</h2>
         <p>${t('Этот сертификат получает', 'Сертификат иесі')}</p>
-        <p class="who">${c.student}</p>
+        <p class="who" dir="auto">${c.student}</p>
         <p>${t('Пройдена тема', 'Меңгерген тақырыбы')}</p>
-        <p class="what">${c.title}</p>
-        ${c.note && html`<p class="pre why">${c.note}</p>`}
+        <p class="what" dir="auto">${c.title}</p>
+        ${c.note && html`<${Words} class="why" text=${c.note} />`}
         <dl>
           <div><dt>${t('Дата', 'Күні')}</dt><dd>${dateLong(startOf(c.issued_on))}</dd></div>
           <div><dt>${t('Устаза', 'Ұстаз')}</dt><dd>${c.teacher}</dd></div>
@@ -82,7 +82,7 @@ const monthOf = (d, month) => {
     lessons,
     here: lessons.filter((l) => l.mine === 'here').length,
     topics: [...new Set(lessons.filter((l) => l.mine === 'here' && l.topic).map((l) => l.topic))],
-    tasks: d.assignments.filter((a) => a.status === 'done' && inside(a.recordings[0]?.reviewed_at ?? a.created_at)).length,
+    tasks: d.assignments.filter((a) => a.status === 'done' && inside(a.done_at)).length,
     recordings: recordings.length,
     days: days.length,
     minutes: days.reduce((n, x) => n + x.minutes, 0),
@@ -102,7 +102,7 @@ const Page = ({ who, program, passport, d, teacher, month, words }) => {
         <section>
           <h3>${t('За месяц', 'Бір айда')}</h3>
           <dl class="facts">
-            ${row(t('Уроков посещено', 'Қатысқан сабақ'), t(`${m.here} из ${m.lessons.length}`, `${m.lessons.length} сабақтың ${m.here}`))}
+            ${row(t('Уроков посещено', 'Қатысқан сабақ'), t(`${m.here} из ${m.lessons.length}`, `${m.here} / ${m.lessons.length}`))}
             ${row(t('Записей чтения', 'Оқу жазбасы'), m.recordings)}
             ${row(t('Заданий принято', 'Қабылданған тапсырма'), m.tasks)}
             ${row(t('Дней с чтением дома', 'Үйде оқыған күн'), m.days)}
@@ -124,7 +124,7 @@ const Page = ({ who, program, passport, d, teacher, month, words }) => {
           </ul>
         </section>
       </div>
-      ${m.topics.length > 0 && html`<section><h3>${t('Темы уроков', 'Сабақ тақырыптары')}</h3><p>${m.topics.join('; ')}</p></section>`}
+      ${m.topics.length > 0 && html`<section><h3>${t('Темы уроков', 'Сабақ тақырыптары')}</h3><p dir="auto">${m.topics.join('; ')}</p></section>`}
       ${
         d.surahs.length > 0 &&
         html`<section>
@@ -133,7 +133,7 @@ const Page = ({ who, program, passport, d, teacher, month, words }) => {
         <p class="hint">${cap(knownText(d.surahs))}</p>
       </section>`
       }
-      ${words.trim() && html`<section><h3>${t('Слово устазы', 'Ұстаздың сөзі')}</h3><p class="pre">${words.trim()}</p></section>`}
+      ${words.trim() && html`<section><h3>${t('Слово устазы', 'Ұстаздың сөзі')}</h3><${Words} text=${words.trim()} /></section>`}
     </article>
   `;
 };

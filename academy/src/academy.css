@@ -47,6 +47,12 @@ select {
 }
 .pre {
   white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pre a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 /* ───── frame ───── */
@@ -1094,6 +1100,15 @@ input[type="number"].input {
   align-items: center;
   gap: 0.5rem;
 }
+@media (max-width: 24rem) {
+  /* a whole date does not fit next to the time */
+  .slot-row:has([type="date"]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .slot-row [type="date"] {
+    grid-column: 1 / -1;
+  }
+}
 .pills {
   display: flex;
   flex-wrap: wrap;
@@ -1210,8 +1225,14 @@ input[type="number"].input {
 .dlg .find {
   max-width: none;
 }
-.filters .week-nav {
-  justify-content: start;
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+.filters select {
+  flex: 0 1 18rem;
 }
 
 /* ───── the next lesson ───── */
@@ -1835,7 +1856,7 @@ a.history-text:hover {
 }
 .stat {
   gap: 0.4rem;
-  padding: 1.05rem 1.15rem;
+  padding: 1.05rem clamp(0.7rem, 3vw, 1.15rem);
   border-radius: var(--r-m);
 }
 .stat span {
@@ -1943,7 +1964,7 @@ a.history-text:hover {
   flex: 1 1 min-content;
   min-width: 0;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(min-content, 1fr);
   align-items: center;
   gap: 1rem;
   min-height: 2.75rem;
@@ -1995,6 +2016,22 @@ a.history-text:hover {
 }
 .plain-row:hover b {
   color: var(--blue);
+}
+.later {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.15rem 1rem;
+  min-height: 3rem;
+  padding: 0.55rem 0;
+}
+.later .task-text {
+  flex: 1 1 12rem;
+}
+.later b.cancelled {
+  color: var(--mute);
+  text-decoration: line-through;
 }
 .done-line {
   display: flex;
@@ -2048,6 +2085,7 @@ a.history-text:hover {
   display: grid;
   grid-template-columns: auto minmax(0, 13rem) auto auto;
   align-items: center;
+  justify-content: start;
   gap: 0.35rem 0.75rem;
 }
 .week-nav b {
@@ -2124,6 +2162,8 @@ a.history-text:hover {
   box-shadow: inset 0 0 0 1px rgb(31 45 69 / 0.12);
   text-align: left;
   line-height: 1.35;
+  hyphens: auto;
+  hyphenate-limit-chars: 11;
   color: var(--ink);
   transition: background-color 0.2s;
 }
@@ -2661,6 +2701,10 @@ button.surah-main:hover b {
   line-height: 1.35;
   color: var(--mute);
 }
+/* says something only sometimes: until then it takes no place, but a screen reader already listens to it */
+.status:empty {
+  position: absolute;
+}
 .surah-pick {
   display: grid;
   align-content: start;
@@ -2713,6 +2757,11 @@ button.surah-main:hover b {
   font-size: 5rem;
   line-height: 1.5;
   color: var(--ink);
+}
+/* tails go far below the line: lifted so that the tallest letter and the deepest tail keep the same distance to the edge */
+.glyph [lang="ar"],
+.glyphs [lang="ar"] {
+  translate: 0 -0.14em;
 }
 .answers {
   display: grid;
@@ -2858,6 +2907,7 @@ a.letter:hover {
 }
 .news-old {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
   padding: 0.75rem 0;
   border-bottom: 1px solid var(--line-soft);
@@ -2966,9 +3016,10 @@ a.letter:hover {
 }
 .table-box table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate; /* only so do the lines of a cell that stays in place move with it */
+  border-spacing: 0;
   font-size: 0.95rem;
-  line-height: 1.3;
+  line-height: 1.25rem; /* whole pixels: the lines under the names meet those under the numbers */
 }
 .table-box th,
 .table-box td {
@@ -2997,6 +3048,11 @@ a.letter:hover {
   font-weight: 600;
   color: var(--ink);
 }
+.table-box tbody a {
+  display: block;
+  margin-block: -0.75rem;
+  padding-block: 0.75rem;
+}
 .table-box tbody a:hover {
   color: var(--blue);
 }
@@ -3008,8 +3064,16 @@ a.letter:hover {
 }
 
 @media (max-width: 47.99rem) {
+  /* a shadow at the edge as long as there is more to the right: the first layer moves with the table and covers it at the end */
+  .table-box {
+    background:
+      linear-gradient(to left, #f8fafc 40%, rgb(248 250 252 / 0)) right / 3rem 100% no-repeat local,
+      linear-gradient(to left, rgb(31 45 69 / 0.18), rgb(31 45 69 / 0)) right / 1rem 100% no-repeat scroll,
+      rgb(248 250 252 / 0.85);
+  }
   /* the name stays while the numbers are moved */
-  .table-box tbody th {
+  .table-box tbody th,
+  .table-box thead th:first-child {
     position: sticky;
     left: 0;
     background: #f8fafc;
@@ -3093,6 +3157,7 @@ a.letter:hover {
 }
 .certificate {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   padding: clamp(0.75rem, 0.3rem + 2vw, 1.5rem);
   aspect-ratio: 210 / 297;
 }
@@ -3113,6 +3178,7 @@ a.letter:hover {
   line-height: 1.1;
 }
 .frame p.arabic {
+  margin-top: auto;
   font-size: clamp(1.4rem, 1rem + 1.8vw, 2.1rem);
 }
 .frame .who {
@@ -3130,7 +3196,7 @@ a.letter:hover {
 }
 .frame p {
   max-width: 100%;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .frame dl {
   display: flex;
@@ -3198,6 +3264,8 @@ a.letter:hover {
     break-inside: avoid;
   }
   .certificate {
+    /* the line of the frame stands on the very edge, where printers cut it off */
+    padding: 1px;
     height: 270mm;
     aspect-ratio: auto;
     break-inside: avoid;

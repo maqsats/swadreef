@@ -8,6 +8,7 @@ import {
   dateShort,
   dayName,
   dayOf,
+  daysText,
   DAY,
   dueText,
   duration,
@@ -19,12 +20,14 @@ import {
   MINUTE,
   plural,
   t,
+  throughDay,
   time,
   toast,
   useApp,
   useBusy,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useTick,
@@ -51,6 +54,8 @@ export const studentBadges = (s) => ({
 });
 
 /* ───── lesson ───── */
+/* a lesson for her alone can be moved, that of a group only missed */
+const cannot = (solo) => (solo ? t('Перенести или пропустить', 'Ауыстыру немесе келмеу') : t('Не смогу прийти', 'Келе алмаймын'));
 /** Up to three other times. value: [[day, time], ...] */
 const Wishes = ({ form, first }) => {
   const value = form.v.wishes;
@@ -84,7 +89,7 @@ const Wishes = ({ form, first }) => {
 };
 
 const Away = ({ lesson, solo, onClose }) => {
-  const late = lesson.starts_at - clock() < DAY;
+  const late = lesson.starts_at - (lesson.away_at ?? clock()) < DAY;
   const first = [dayOf(Math.max(lesson.starts_at, clock()) + DAY), time(lesson.starts_at)];
   const form = useForm({ note: lesson.away_note ?? '', wishes: lesson.wishes.map((at) => [dayOf(at), time(at)]) }, async (v, fail) => {
     if (v.wishes.some(([day, at]) => !day || !at))
@@ -103,7 +108,7 @@ const Away = ({ lesson, solo, onClose }) => {
     if (ok) onClose();
   });
   return html`
-    <${Dialog} title=${t('Не смогу прийти', 'Келе алмаймын')} onClose=${onClose}>
+    <${Dialog} title=${cannot(solo)} onClose=${onClose}>
       <form class="form" onSubmit=${form.submit} novalidate>
         <p>${cap(dateFull(lesson.starts_at))}, ${time(lesson.starts_at)}</p>
         ${
@@ -129,25 +134,107 @@ const Away = ({ lesson, solo, onClose }) => {
           rows=${2}
           label=${t('Что случилось', 'Не болды')}
           optional=${true}
-          maxlength="300"
+          max=${300}
         />
-        <div class="actions end"><${Submit} form=${form}>${t('Предупредить устазу', 'Ұстазға ескерту')}<//></div>
+        <div class="actions end">
+          ${lesson.away && html`<${Coming} l=${lesson} class="btn glassy" onDone=${onClose} />`}
+          <${Submit} form=${form}>${lesson.away ? t('Сохранить', 'Сақтау') : form.v.wishes.length ? t('Попросить перенести', 'Ауыстыруды сұрау') : t('Предупредить устазу', 'Ұстазға ескерту')}<//>
+        </div>
       </form>
     <//>
   `;
 };
 
-const NextLesson = ({ s }) => {
+/** She has found the time after all. */
+const Coming = ({ l, onDone = () => {}, ...rest }) => html`<${Action}
+  ...${rest}
+  run=${async () => (await change('PUT', `/lessons/${l.id}/away`, { away: false }, { done: t('Устаза ждёт вас на уроке.', 'Ұстаз сізді сабақта күтеді.') })) && onDone()}
+  >${t('Всё-таки приду', 'Бәрібір келемін')}<//
+>`;
+
+/** What became of her request for another time. */
+const wishText = (l) =>
+  l.wishes.length
+    ? `${t('Вы предложили: ', 'Сіз ұсындыңыз: ')}${l.wishes.map((at) => `${dayName(at)}, ${time(at)}`).join('; ')}. ${t('Ждём ответа устазы.', 'Ұстаздың жауабын күтіңіз.')}`
+    : l.refused
+      ? t('Устаза не сможет в предложенное время.', 'Ұстаз ұсынылған уақытта бос емес.')
+      : '';
+
+/** The lessons after the next one: what has been moved, and where she can say in good time that she cannot come. */
+const Later = ({ s, after, ask }) => {
+  const planned = s.lessons.filter((l) => l.status === 'planned' && l.starts_at > after).slice(0, 3);
+  if (!planned.length) return null;
+  const off = (l) => l.status === 'cancelled' && !l.holiday && l.starts_at > after && l.starts_at < planned.at(-1).starts_at;
+  return html`
+    <section aria-labelledby="later-h">
+      <h2 class="h3 sub" id="later-h">${t('Следующие уроки', 'Келесі сабақтар')}</h2>
+      <ul class="card glass plain-list">
+        ${s.lessons
+          .filter((l) => planned.includes(l) || off(l))
+          .map((l) => {
+            const at = `${dateFull(l.starts_at)}, ${time(l.starts_at)}`;
+            const note =
+              l.status === 'cancelled'
+                ? t('Урока не будет', 'Сабақ болмайды')
+                : l.away
+                  ? wishText(l) || t('Вы предупредили, что не придёте', 'Келмейтініңізді ескерттіңіз')
+                  : l.moved && t('Перенесён на это время', 'Осы уақытқа ауыстырылды');
+            return html`<li key=${l.id} class="later">
+              <span class="task-text"><b class=${l.status}>${cap(at)}</b>${note && html`<small>${note}</small>`}</span>
+              ${
+                l.status === 'planned' &&
+                html`<button type="button" class="link" onClick=${() => ask(l)}>${l.away ? t('Изменить', 'Өзгерту') : cannot(s.class.kind === 'solo')}<span class="sr">: ${at}</span></button>`
+              }
+            </li>`;
+          })}
+      </ul>
+    </section>
+  `;
+};
+
+const Lessons = ({ s }) => {
   useTick();
-  const [asking, ask] = useState(false);
+  const [asking, setAsking] = useState(null); // { id, at }: the lesson she cannot come to
+  const ask = (l) => setAsking({ id: l.id, at: l.starts_at });
+  const lesson = asking && s.lessons.find((l) => l.id === asking.id && l.starts_at === asking.at && l.status === 'planned');
+  const lost = Boolean(asking && !lesson);
+  useEffect(() => {
+    if (!lost) return;
+    setAsking(null);
+    toast(
+      t(
+        'Устаза только что изменила этот урок. Посмотрите, как теперь.',
+        'Ұстаз бұл сабақты жаңа ғана өзгертті. Енді қалай екенін қараңыз.',
+      ),
+    );
+  }, [lost]);
   const now = clock();
-  const l = s.lessons.find((x) => x.status === 'planned' && x.starts_at > now - LESSON);
+  const next = s.lessons.find((x) => x.status === 'planned' && x.starts_at > now - LESSON);
+  return html`
+    <${NextLesson} s=${s} l=${next} now=${now} ask=${ask} />
+    ${next && html`<${Later} s=${s} after=${next.starts_at} ask=${ask} />`}
+    ${lesson && html`<${Away} key=${lesson.id} lesson=${lesson} solo=${s.class.kind === 'solo'} onClose=${() => setAsking(null)} />`}
+  `;
+};
+
+const NextLesson = ({ s, l, now, ask }) => {
   /* one she may still be counting on */
   const off = s.lessons.find((x) => x.status === 'cancelled' && x.starts_at > now && x.starts_at < (l?.starts_at ?? now + 14 * DAY));
+  const day = dayOf(off?.holiday ? off.starts_at : now);
+  const rest = (off?.holiday || !l) && s.breaks.find((b) => b.first <= day && day <= b.last);
+  if (rest && !l)
+    return html`
+      <article class="card glass dark lesson">
+        <p class="eyebrow">${t('Следующий урок', 'Келесі сабақ')}</p>
+        <h2>${t('Каникулы', 'Демалыс')}</h2>
+        <p class="lesson-meta"><${Icon} name="sun" />${cap(daysText(rest.first, rest.last))}</p>
+        <p>${t('Потом уроки продолжатся по вашему расписанию.', 'Кейін сабақ кестеңіз бойынша жалғасады.')}</p>
+      </article>
+    `;
   const cancelled =
     off &&
     html`<p class="lesson-meta off">
-      ${off.holiday ? html`<${Icon} name="sun" />${t('Каникулы', 'Демалыс')}` : html`<${Icon} name="close" />${t(`Урока не будет: ${dateFull(off.starts_at)}, ${time(off.starts_at)}`, `Сабақ болмайды: ${dateFull(off.starts_at)}, ${time(off.starts_at)}`)}`}
+      ${off.holiday ? html`<${Icon} name="sun" />${t('Каникулы', 'Демалыс')}${rest ? ' ' + throughDay(rest.last) : ''}` : html`<${Icon} name="close" />${t(`Урока не будет: ${dateFull(off.starts_at)}, ${time(off.starts_at)}`, `Сабақ болмайды: ${dateFull(off.starts_at)}, ${time(off.starts_at)}`)}`}
     </p>`;
   if (!l)
     return html`
@@ -188,20 +275,22 @@ const NextLesson = ({ s }) => {
         l.away
           ? html`<div class="lesson-topic">
             <span>${t('Вы предупредили, что не придёте', 'Келмейтініңізді ескерттіңіз')}</span>${l.away_note}
-            ${l.wishes.length > 0 && html`<p class="wish-list">${t('Вы предложили: ', 'Сіз ұсындыңыз: ')}${l.wishes.map((at) => `${dayName(at)}, ${time(at)}`).join('; ')}. ${t('Ждём ответа устазы.', 'Ұстаздың жауабын күтіңіз.')}</p>`}
-            ${l.refused && html`<p class="wish-list">${t('Устаза не сможет в предложенное время.', 'Ұстаз ұсынылған уақытта бос емес.')}</p>`}
+            ${wishText(l) && html`<p class="wish-list">${wishText(l)}</p>`}
             ${
-              s.class.kind === 'solo' &&
-              html`<button type="button" class="link on-dark" onClick=${() => ask(true)}>${l.wishes.length ? t('Изменить просьбу', 'Өтінішті өзгерту') : t('Предложить другое время', 'Басқа уақыт ұсыну')}</button>`
+              wait > 0 &&
+              html`${
+                s.class.kind === 'solo' &&
+                html`<button type="button" class="link on-dark" onClick=${() => ask(l)}>${l.wishes.length ? t('Изменить просьбу', 'Өтінішті өзгерту') : t('Предложить другое время', 'Басқа уақыт ұсыну')}</button>`
+              }
+              <${Coming} l=${l} class="link on-dark" />`
             }
-            <${Action}
-              class="link on-dark"
-              run=${() => change('PUT', `/lessons/${l.id}/away`, { away: false }, { done: t('Устаза ждёт вас на уроке.', 'Ұстаз сізді сабақта күтеді.') })}
-            >
-              ${t('Всё-таки приду', 'Бәрібір келемін')}
-            <//>
           </div>`
-          : html`<div class="actions">
+          : ''
+      }
+      ${
+        /* the lesson has begun: whatever she said before, the door is open */
+        (!l.away || wait <= 0) &&
+        html`<div class="actions">
             ${
               s.class.meet_url
                 ? html`<${Out} class=${'btn ' + (live ? 'sand' : 'glassy on-dark')} href=${s.class.meet_url}>
@@ -211,12 +300,11 @@ const NextLesson = ({ s }) => {
             }
             ${
               wait > 0 &&
-              html`<button type="button" class="btn glassy on-dark" onClick=${() => ask(true)}>${t('Не смогу прийти', 'Келе алмаймын')}</button>`
+              html`<button type="button" class="btn glassy on-dark" onClick=${() => ask(l)}>${cannot(s.class.kind === 'solo')}</button>`
             }
           </div>`
       }
     </article>
-    ${asking && html`<${Away} lesson=${l} solo=${s.class.kind === 'solo'} onClose=${() => ask(false)} />`}
   `;
 };
 
@@ -238,7 +326,7 @@ export const Today = () => {
     <div class="cols">
       <div class="stack">
         <${FreshNews} s=${s} />
-        <${NextLesson} s=${s} />
+        <${Lessons} s=${s} />
         ${
           fresh.length > 0 &&
           html`<section aria-labelledby="new-h">
@@ -571,8 +659,10 @@ const Task = ({ a, s }) => {
 };
 
 /* ───── practice: the 3D mouth and throat of the full site ───── */
-const Model = ({ point }) => {
+/* l: the letter to show, or nothing for a look around */
+const Model = ({ l }) => {
   const box = useRef();
+  const visit = useMemo(() => l && Math.random(), [l]);
   const [failed, fail] = useState(false);
   const lang = getLang();
   useEffect(() => {
@@ -580,13 +670,14 @@ const Model = ({ point }) => {
     import('../../site/js/features/makhraj-viewer.js').then(
       ({ makhrajViewerHtml, mountMakhrajViewer }) => {
         if (stop.signal.aborted) return;
-        box.current.innerHTML = makhrajViewerHtml({ initialPoint: point });
-        mountMakhrajViewer(box.current, stop.signal, { initialPoint: point });
+        const params = { initialPoint: l?.point, initialLip: l?.id === 'waw' ? 1 : 0, visit };
+        box.current.innerHTML = makhrajViewerHtml(params);
+        mountMakhrajViewer(box.current, stop.signal, params);
       },
       () => fail(true),
     );
     return () => stop.abort();
-  }, [lang, point]);
+  }, [lang, l]);
   return html`
     ${
       failed
@@ -621,7 +712,7 @@ export const Practice = ({ id }) => {
         [true, t('Тренажёр', 'Жаттықтырғыш')],
       ]}
     />
-    ${trainer ? html`<${Trainer} />` : html`<${Model} point=${letter(id)?.point ?? 0} />`}
+    ${trainer ? html`<${Trainer} />` : html`<${Model} l=${letter(id)} />`}
   `;
 };
 
@@ -659,7 +750,7 @@ export const LessonHistory = ({ lessons }) => {
         html`<li key=${l.id}>
           <span class="history-date">${dateShort(l.starts_at)}</span>
           <span class="history-text">${l.topic || t('Урок', 'Сабақ')}</span>
-          <span class=${'tag ' + (l.mine ?? 'off')}>${l.mine ? attendance()[l.mine] : t('Отменён', 'Болмады')}</span>
+          <span class=${'tag ' + (l.mine ?? 'off')}>${l.mine ? attendance()[l.mine] : l.holiday ? t('Каникулы', 'Демалыс') : t('Отменён', 'Болмады')}</span>
         </li>`,
     )}
   </ul>`;

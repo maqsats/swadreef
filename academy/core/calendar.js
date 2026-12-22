@@ -11,11 +11,12 @@ const WORDS = {
   kk: { lesson: 'Оқу сабағы', topic: 'Тақырып', soon: 'Сабаққа 30 минут қалды' },
 };
 const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, '');
-const escape = (s) => s.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
+const escape = (s) => s.replace(/[\\;,]/g, '\\$&').replace(/\r\n?|\n/g, '\\n');
 
 /* A line is at most 75 bytes long; what is longer goes on after a line break and a space */
 const encoder = new TextEncoder();
 const fold = (line) => {
+  if (line.length < 75 && /^[ -~]*$/.test(line)) return line;
   let out = '';
   let size = 0;
   for (const c of line) {
@@ -110,7 +111,9 @@ export const routes = [
       if (!user) throw new Fail(404, 'not_found');
       const text = make(ctx, user);
       const bytes = encoder.encode(text);
-      return { file: { id: (await sha256(text)).slice(0, 20), name: 'swadreef.ics', type: 'text/calendar; charset=utf-8' }, bytes };
+      /* the id is what tells a calendar that nothing has changed: the time of asking is not a change */
+      const said = text.replace(/^(DTSTAMP|SEQUENCE):.*\r\n/gm, '');
+      return { file: { id: (await sha256(said)).slice(0, 20), name: 'swadreef.ics', type: 'text/calendar; charset=utf-8' }, bytes };
     },
     { open: true, file: true },
   ],

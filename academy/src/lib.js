@@ -124,10 +124,16 @@ export const dayName = (ms) => {
 /** The same inside a sentence: "the lesson is on Saturday". */
 export const onDay = (ms) => {
   const n = daysTo(ms);
-  if (n < 2 || n > 6) return dayName(ms);
+  if (Math.abs(n) < 2) return dayName(ms);
+  if (n < 0 || n > 6) return t(dateShort(ms), `${dateShort(ms)} күні`);
   const at = ['в воскресенье', 'в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу'][weekdayOf(ms)];
   return t(at, `${weekdayName(ms)} күні`);
 };
+/** The last day of something, included. */
+export const throughDay = (day) => t(`по ${dateShort(startOf(day))}`, `${dayMonth(startOf(day), MONTHS.until)} дейін`);
+/** One day, or from one to another. */
+export const daysText = (first, last) =>
+  first === last ? dateShort(startOf(first)) : `${dateShort(startOf(first))} - ${dateShort(startOf(last))}`;
 export const dueText = (day) => {
   const n = daysTo(startOf(day));
   if (n < 0) return t(`срок был ${dateShort(startOf(day))}`, `мерзімі ${dateShort(startOf(day))} болған`);
@@ -150,12 +156,14 @@ export const plural = (n, one, few, many, kk) => {
   return a > 10 && a < 20 ? many : b === 1 ? one : b > 1 && b < 5 ? few : many;
 };
 export const cap = (s) => s && s[0].toUpperCase() + s.slice(1);
+/** What was typed as a number: "20 000" is one, "20-30" is not, and the server says so. */
+export const numberOf = (typed) => (typed.trim() ? Number(typed.replace(/\s/g, '')) : NaN);
 export const money = (n) => new Intl.NumberFormat('ru-RU').format(n) + '\u00a0₸';
-/** 80 000 as "80 тыс.", for where the whole number does not fit. */
+/** 80 000 as ['80', 'тыс.'], for where the whole number does not fit. */
 export const compact = (n) => {
   const short = (x) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(x);
-  if (n >= 1e6) return `${short(n / 1e6)}\u00a0млн`;
-  return n >= 1e4 ? `${short(n / 1e3)}\u00a0${t('тыс.', 'мың')}` : new Intl.NumberFormat('ru-RU').format(n);
+  if (n >= 1e6) return [short(n / 1e6), 'млн'];
+  return n >= 1e4 ? [short(n / 1e3), t('тыс.', 'мың')] : [new Intl.NumberFormat('ru-RU').format(n), ''];
 };
 /** Gives her a file made here. */
 export const download = (name, text, type) => {
@@ -220,6 +228,25 @@ export const useTick = (ms = 30000) => {
   }, []);
 };
 
+/* ───── small things kept on this device: null when there is nothing. Without a storage they live as long as the page ───── */
+const kept = new Map();
+export const recall = (key) => {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return kept.get(key) ?? null;
+  }
+};
+export const remember = (key, value) => {
+  kept.set(key, value);
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* remembered above */
+  }
+};
+
 /* ───── addresses: #/page/id ───── */
 export const route = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
 export const go = (path, { replace = false } = {}) => {
@@ -254,7 +281,11 @@ export const placeOf = (el) => {
 };
 let back = null;
 addEventListener('focusin', (e) => (back = placeOf(e.target)));
-addEventListener('focusout', (e) => e.target.isConnected && (back = null)); // left by itself, not taken away
+/* left by itself, not taken away. The event comes a moment before an element is taken away, so it is asked a moment later */
+addEventListener('focusout', (e) => {
+  const was = back;
+  queueMicrotask(() => e.target.isConnected && back === was && (back = null));
+});
 new MutationObserver(() => {
   if (!back || document.activeElement !== document.body) return;
   const go = back;

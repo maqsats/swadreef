@@ -133,6 +133,16 @@ test('the pages load clean and never scroll sideways, from a small phone to a wi
   }
 });
 
+test('a wider system font, shown until the web font loads, does not push the page sideways', async () => {
+  for (const path of LANDINGS) {
+    const { page, close } = await open(path, { viewport: SIZES.tiny });
+    await page.addStyleTag({ content: ':root{--font:Verdana,"DejaVu Sans",sans-serif!important} *{letter-spacing:0.08em!important}' });
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(wide <= 0, `${path} is ${wide}px too wide`);
+    await close();
+  }
+});
+
 test('without JavaScript the whole page is still there and the request button still opens WhatsApp', async () => {
   const { page, close } = await open('index.html', { js: false });
   for (const id of ['programs', 'how', 'price', 'reviews', 'faq', 'signup']) assert.ok(await page.locator('#' + id).isVisible(), id);

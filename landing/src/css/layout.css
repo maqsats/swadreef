@@ -126,6 +126,8 @@ h2,
 h3 {
   color: var(--ink);
   text-wrap: balance;
+  /* a long Kazakh word may break rather than push the page wider than a small phone */
+  overflow-wrap: anywhere;
 }
 h1,
 h2 {

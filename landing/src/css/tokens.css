@@ -1,0 +1,74 @@
+/* Design tokens of the landing. Colours, type, space and the glass material are all defined here. */
+:root {
+  color-scheme: light;
+
+  /* Ink and paper: the navy, sky, powder and sand of the academy's first site */
+  --ink: #1f2d45;
+  --text: #36404f;
+  --mute: #4f5a6b;
+  --paper: #eef2f6;
+  --ivory: #faf8f3;
+  --sky: #b4c5d7;
+  --pale: #e3eaf2;
+  --powder: #f1e1da;
+  --sand: #f3e6cb;
+  --blue: #3f5f8a;
+  --gold: #85621f;
+  --gold-soft: #e9cf95;
+  --sand-light: #f7e8c4;
+  --on-dark: #fffaf0;
+  --on-dark-soft: #d6deea;
+  --ok: #2f6b4f;
+  --again: #8a4a17;
+
+  /* Glass: a light pane, a navy pane, and the edge light that sits on both */
+  --glass-fill: rgb(255 255 255 / 0.5);
+  --glass-fill-strong: rgb(255 255 255 / 0.72);
+  --glass-tint: rgb(226 235 246 / 0.62);
+  /* deep navy, a little lighter at the top, so it stays navy over the warm parts of the aurora */
+  --glass-dark: linear-gradient(165deg, rgb(45 64 99 / 0.9), rgb(22 33 55 / 0.93));
+  --glass-dark-photo: rgb(20 31 52 / 0.6);
+  --glass-blur: blur(22px) saturate(1.7);
+  --glass-blur-soft: blur(12px) saturate(1.5);
+  --glass-edge: rgb(255 255 255 / 0.7);
+  --glass-edge-dark: rgb(255 255 255 / 0.2);
+  --glass-shadow: 0 1px 1px rgb(31 45 69 / 0.04), 0 18px 42px -22px rgb(31 45 69 / 0.42);
+  --glass-shadow-lift: 0 2px 4px rgb(31 45 69 / 0.05), 0 30px 64px -28px rgb(31 45 69 / 0.55);
+  --glass-inner: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(255 255 255 / 0.25);
+  --glass-inner-dark: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(255 255 255 / 0.06);
+
+  /* Type */
+  --font: "Onest", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-ar: "Amiri", "Geeza Pro", "Noto Naskh Arabic", serif;
+  --font-quran: "Amiri Quran", "Amiri", "Geeza Pro", serif;
+  --fs-hero: clamp(2.4rem, 1.5rem + 3.6vw, 4.25rem);
+  --fs-h2: clamp(2rem, 1.45rem + 2.3vw, 3.25rem);
+  --fs-h3: clamp(1.2rem, 1.1rem + 0.45vw, 1.45rem);
+  --fs-lead: clamp(1.07rem, 1.02rem + 0.3vw, 1.25rem);
+  --fs-body: 1.0625rem;
+  --fs-small: 0.92rem;
+  --fs-tiny: 0.8rem;
+
+  /* Space and shape */
+  --gutter: clamp(1rem, 0.4rem + 2.8vw, 2.5rem);
+  --wide: 75rem;
+  --section: clamp(4rem, 2.8rem + 5vw, 7.5rem);
+  --r-s: 0.9rem;
+  --r-m: 1.35rem;
+  --r-l: clamp(1.6rem, 1.3rem + 1vw, 2.1rem);
+  --r-xl: clamp(1.9rem, 1.4rem + 2vw, 2.9rem);
+  --pill: 999px;
+  --bar-h: 4rem;
+
+  /* Motion: a soft ease for most things, a small overshoot for the liquid feel of buttons */
+  --ease: cubic-bezier(0.22, 0.8, 0.26, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (max-width: 47.99rem) {
+  :root {
+    --bar-h: 3.6rem;
+    /* a lighter frost on phones keeps scrolling smooth */
+    --glass-blur: blur(14px) saturate(1.6);
+  }
+}

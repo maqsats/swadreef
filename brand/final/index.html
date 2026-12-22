@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swadreef Academy — Final Logo Kit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
+<style>
+  :root {
+    --ink: #1f2d45;
+    --text: #36404f;
+    --mute: #4f5a6b;
+    --paper: #eef2f6;
+    --ivory: #faf8f3;
+    --glass: rgb(255 255 255 / 0.65);
+    --edge: rgb(255 255 255 / 0.8);
+    --shadow: 0 2px 6px rgb(31 45 69 / 0.05), 0 22px 48px -24px rgb(31 45 69 / 0.35);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: clamp(20px, 3vw, 44px);
+    font: 400 15px/1.55 "Onest", system-ui, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(60% 45% at 12% 8%, rgb(180 197 215 / 0.55), transparent 65%),
+      radial-gradient(50% 40% at 88% 12%, rgb(243 230 203 / 0.65), transparent 65%),
+      radial-gradient(55% 45% at 50% 92%, rgb(241 225 218 / 0.55), transparent 65%),
+      var(--paper);
+    min-height: 100dvh;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; display: grid; gap: 28px; }
+  .eyebrow {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #85621f;
+  }
+  h1 {
+    margin: 0 0 8px;
+    font-size: clamp(26px, 3vw, 38px);
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+  .lead { margin: 0; max-width: 66ch; color: var(--mute); }
+  .section-title {
+    margin: 0 0 12px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .section-title span { font-size: 13px; font-weight: 500; color: var(--mute); }
+  .trio {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 22px;
+    background: var(--glass);
+    border: 1px solid var(--edge);
+    box-shadow: var(--shadow);
+  }
+  .frame {
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgb(31 45 69 / 0.08);
+    display: grid;
+    place-items: center;
+    background: var(--ivory);
+  }
+  .frame.dark { background: #1f2d45; }
+  .frame.check {
+    background-color: #ffffff;
+    background-image:
+      linear-gradient(45deg, #e7ecf2 25%, transparent 25%),
+      linear-gradient(-45deg, #e7ecf2 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #e7ecf2 75%),
+      linear-gradient(-45deg, transparent 75%, #e7ecf2 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+  }
+  .frame img { width: 100%; height: auto; display: block; }
+  .meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--mute);
+  }
+  .meta code { color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .navbar-demo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 22px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.72);
+    border: 1px solid rgb(255 255 255 / 0.85);
+    backdrop-filter: blur(18px) saturate(1.6);
+    box-shadow: var(--shadow);
+  }
+  .navbar-demo img { height: 42px; width: auto; display: block; }
+  .nav-links { display: flex; gap: 18px; font-size: 14px; font-weight: 500; color: var(--text); }
+  .nav-cta {
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: #fffaf0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  @media (max-width: 720px) { .nav-links { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Final Logo Kit · Swadreef Academy</p>
+    <h1>Botanical Bloom &amp; Open Quran Identity</h1>
+    <p class="lead">Consistent PNG brand assets derived from the approved botanical bloom (crescent and star removed) — delivered together (stacked &amp; horizontal) and separately (emblem &amp; wordmark) across Warm Ivory, Dark Navy, and Transparent backgrounds.</p>
+  </header>
+
+  <section aria-label="Navbar scale preview">
+    <h2 class="section-title">Website Header Scale Preview <span>Horizontal transparent lockup inside liquid-glass bar</span></h2>
+    <div class="navbar-demo">
+      <img src="swadreef-horizontal-transparent.png" alt="Swadreef Academy">
+      <div class="nav-links"><span>Программы</span><span>Как проходит урок</span><span>Стоимость</span><span>Отзывы</span><span>Вопросы</span></div>
+      <span class="nav-cta">Записаться</span>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="section-title">1. Together — Stacked (Vertical Lockup) <span>1200 × 900 px</span></h2>
+    <div class="trio">
+      <article class="card"><div class="frame"><img src="swadreef-stacked.png" alt="Stacked light"></div><div class="meta"><code>swadreef-stacked.png</code><span>Ivory</span></div></article>
+      <article class="card"><div class="frame dark"><img src="swadreef-stacked-dark.png" alt="Stacked dark"></div><div class="meta"><code>swadreef-stacked-dark.png</code><span>Dark Navy</span></div></article>
+      <article class="card"><div class="frame check"><img src="swadreef-stacked-transparent.png" alt="Stacked transparent"></div><div class="meta"><code>swadreef-stacked-transparent.png</code><span>Transparent</span></div></article>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="section-title">2. Together — Horizontal (Website Header / Banner) <span>1500 × 520 px</span></h2>
+    <div class="trio">
+      <article class="card"><div class="frame"><img src="swadreef-horizontal.png" alt="Horizontal light"></div><div class="meta"><code>swadreef-horizontal.png</code><span>Ivory</span></div></article>
+      <article class="card"><div class="frame dark"><img src="swadreef-horizontal-dark.png" alt="Horizontal dark"></div><div class="meta"><code>swadreef-horizontal-dark.png</code><span>Dark Navy</span></div></article>
+      <article class="card"><div class="frame check"><img src="swadreef-horizontal-transparent.png" alt="Horizontal transparent"></div><div class="meta"><code>swadreef-horizontal-transparent.png</code><span>Transparent</span></div></article>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="section-title">3. Emblem Separately (Mark Only) <span>1024 × 1024 px</span></h2>
+    <div class="trio">
+      <article class="card"><div class="frame"><img src="swadreef-mark.png" alt="Mark light"></div><div class="meta"><code>swadreef-mark.png</code><span>Ivory</span></div></article>
+      <article class="card"><div class="frame dark"><img src="swadreef-mark-dark.png" alt="Mark dark"></div><div class="meta"><code>swadreef-mark-dark.png</code><span>Dark Navy</span></div></article>
+      <article class="card"><div class="frame check"><img src="swadreef-mark-transparent.png" alt="Mark transparent"></div><div class="meta"><code>swadreef-mark-transparent.png</code><span>Transparent</span></div></article>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="section-title">4. Text Separately (Wordmark Only) <span>1200 × 480 px</span></h2>
+    <div class="trio">
+      <article class="card"><div class="frame"><img src="swadreef-text.png" alt="Wordmark light"></div><div class="meta"><code>swadreef-text.png</code><span>Ivory</span></div></article>
+      <article class="card"><div class="frame dark"><img src="swadreef-text-dark.png" alt="Wordmark dark"></div><div class="meta"><code>swadreef-text-dark.png</code><span>Dark Navy</span></div></article>
+      <article class="card"><div class="frame check"><img src="swadreef-text-transparent.png" alt="Wordmark transparent"></div><div class="meta"><code>swadreef-text-transparent.png</code><span>Transparent</span></div></article>
+    </div>
+  </section>
+</div>
+</body>
+</html>

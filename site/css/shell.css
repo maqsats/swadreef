@@ -1,0 +1,451 @@
+/* The frame around every page: top bar, full-screen menu, footer and the phone action dock. */
+
+/* Top bar */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--top-h);
+  background: color-mix(in srgb, var(--paper) 86%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(16px);
+  backdrop-filter: saturate(1.4) blur(16px);
+  border-bottom: 1px solid transparent;
+  transition:
+    border-color 0.3s,
+    background-color 0.3s;
+}
+@supports not (background: color-mix(in srgb, red, blue)) {
+  .top {
+    background: var(--paper);
+  }
+}
+.scrolled .top {
+  border-bottom-color: var(--line);
+}
+.top-in {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 700;
+  font-size: 1.06rem;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  margin-right: auto;
+}
+.brand svg {
+  width: 1.9rem;
+  height: 1.9rem;
+  flex: none;
+  color: var(--violet);
+}
+.brand i {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--ink-mute);
+}
+.top-nav {
+  display: none;
+  align-items: center;
+  gap: 0.25rem;
+  margin-right: 0.5rem;
+}
+.top-nav a {
+  padding: 0.5rem 0.8rem;
+  border-radius: var(--pill);
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.top-nav a:hover {
+  background: var(--line-soft);
+  color: var(--ink);
+}
+.top-nav a[aria-current="page"] {
+  color: var(--ink);
+  background: var(--lilac);
+}
+.top-side {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.top-side .btn {
+  display: none;
+}
+.lang {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--pill);
+  border: 1px solid var(--line);
+}
+.lang button {
+  min-width: 2.6rem;
+  height: 2.1rem;
+  padding: 0 0.6rem;
+  border-radius: var(--pill);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-mute);
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.lang button[aria-pressed="true"] {
+  background: var(--plum);
+  color: var(--on-plum);
+}
+.menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  height: 2.75rem;
+  padding: 0 0.95rem 0 1.1rem;
+  border-radius: var(--pill);
+  border: 1px solid var(--line);
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition: background-color 0.2s;
+}
+.menu-btn:hover {
+  background: var(--line-soft);
+}
+.menu-btn svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+@media (max-width: 29.99rem) {
+  .top-in {
+    gap: 0.5rem;
+  }
+  .top-side {
+    gap: 0.4rem;
+  }
+  .brand {
+    gap: 0.45rem;
+    font-size: 0.98rem;
+  }
+  .brand svg {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+  .lang button {
+    min-width: 2.3rem;
+    padding: 0 0.4rem;
+  }
+  .menu-btn span {
+    display: none;
+  }
+  .menu-btn {
+    width: 2.75rem;
+    padding: 0;
+    justify-content: center;
+  }
+}
+@media (max-width: 22.49rem) {
+  .brand i {
+    display: none;
+  }
+}
+@media (min-width: 48rem) {
+  .top-side .btn {
+    display: inline-flex;
+  }
+}
+@media (min-width: 70rem) {
+  .top-nav {
+    display: flex;
+  }
+}
+
+/* Full-screen menu */
+.menu {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--plum);
+  color: var(--on-plum);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.menu::backdrop {
+  background: var(--plum);
+}
+.menu[open] {
+  animation: menu-in 0.4s var(--ease);
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+.menu-in {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.menu-top {
+  height: var(--top-h);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: none;
+}
+.menu .brand svg {
+  color: var(--sun);
+}
+.menu .brand i {
+  color: var(--on-plum-soft);
+}
+.menu .lang {
+  border-color: var(--line-plum);
+}
+.menu .lang button {
+  color: var(--on-plum-soft);
+}
+.menu .lang button[aria-pressed="true"] {
+  background: var(--on-plum);
+  color: var(--plum-deep);
+}
+.menu .menu-btn {
+  border-color: var(--line-plum);
+}
+.menu .menu-btn:hover {
+  background: rgb(253 243 241 / 0.08);
+}
+.menu-body {
+  flex: 1;
+  display: grid;
+  gap: 2.5rem 3rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: center;
+  padding-block: clamp(1.5rem, 5vh, 4rem);
+}
+.menu-group h2 {
+  font-family: var(--font);
+  line-height: 1.3;
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--sun-soft);
+  margin-bottom: 1rem;
+}
+.menu-group a {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 1.4rem + 2vw, 2.9rem);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+  color: var(--on-plum);
+  transition:
+    color 0.2s,
+    transform 0.3s var(--ease);
+}
+.menu-group a:hover {
+  color: var(--sun-soft);
+  transform: translateX(6px);
+}
+.menu-group a[aria-current="page"] {
+  color: var(--sun);
+}
+.menu-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding-block: 1.5rem 2rem;
+  border-top: 1px solid var(--line-plum);
+  color: var(--on-plum-soft);
+  font-size: 0.95rem;
+}
+.menu-foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--on-plum);
+}
+.menu-foot svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+@media (max-width: 55.99rem) {
+  .menu-body {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 2rem;
+  }
+  .menu-group a {
+    font-size: 1.9rem;
+    padding: 0.45rem 0;
+  }
+}
+
+/* Footer */
+.foot {
+  position: relative;
+  overflow: hidden;
+  background: var(--plum-deep);
+  color: var(--on-plum);
+  padding-block: clamp(3.5rem, 2.5rem + 4vw, 6rem) 0;
+}
+/* The academy's word, whole and outlined, closes the page under the last line of the footer */
+.foot-word {
+  display: block;
+  margin-top: 0.5rem;
+  padding-bottom: 0.12em;
+  text-align: center;
+  font: 400 clamp(5.5rem, 3rem + 13vw, 13rem) / 1.75 var(--font-ar);
+  color: transparent;
+  -webkit-text-stroke: 1px rgb(253 243 241 / 0.16);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+.foot-in {
+  position: relative;
+  display: grid;
+  gap: 3rem 2rem;
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+}
+.foot-about {
+  display: grid;
+  gap: 1.1rem;
+  align-content: start;
+  max-width: 24rem;
+}
+.foot .brand {
+  font-size: 1.2rem;
+  margin: 0;
+}
+.foot .brand svg {
+  color: var(--sun);
+}
+.foot .brand i {
+  color: var(--on-plum-soft);
+}
+.foot p {
+  color: var(--on-plum-soft);
+  font-size: 0.95rem;
+}
+.foot h2 {
+  font-family: var(--font);
+  line-height: 1.3;
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--sun-soft);
+  margin-bottom: 1rem;
+}
+.foot li a {
+  display: inline-block;
+  padding: 0.32rem 0;
+  color: var(--on-plum);
+  font-size: 0.98rem;
+  opacity: 0.9;
+  transition: color 0.2s;
+}
+.foot li a:hover {
+  color: var(--sun-soft);
+}
+.foot-base {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  margin-top: 3.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line-plum);
+  font-size: var(--fs-small);
+  color: var(--on-plum-soft);
+}
+.foot-base a:hover {
+  color: var(--on-plum);
+}
+@media (max-width: 55.99rem) {
+  .foot-in {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .foot-about {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 47.99rem) {
+  /* Contacts are the longest lines: they get the full width instead of half a column */
+  .foot-in > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Phone dock: one clear action that follows the reader */
+.dock {
+  display: none;
+}
+@media (max-width: 47.99rem) {
+  .dock {
+    position: fixed;
+    z-index: 30;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.4rem;
+    border-radius: var(--pill);
+    background: color-mix(in srgb, var(--plum-deep) 92%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: var(--shadow-2);
+    transform: translateY(160%);
+    transition: transform 0.45s var(--ease);
+  }
+  @supports not (background: color-mix(in srgb, red, blue)) {
+    .dock {
+      background: var(--plum-deep);
+    }
+  }
+  .dock.on {
+    transform: none;
+  }
+  .dock .btn {
+    flex: 1;
+    min-height: 3rem;
+  }
+  .dock .round {
+    flex: none;
+    width: 3rem;
+    height: 3rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: rgb(253 243 241 / 0.12);
+    color: var(--on-plum);
+  }
+  .dock .round svg {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+}

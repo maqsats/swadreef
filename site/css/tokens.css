@@ -1,0 +1,86 @@
+/* Design tokens. Everything visual on the site is built from the values in this file. */
+:root {
+  color-scheme: light;
+
+  /* Paper and ink */
+  --paper: #fcf5f3;
+  --paper-deep: #f6e6e6;
+  --card: #fffdfc;
+  --ink: #2a1826;
+  --ink-soft: #564150;
+  --ink-mute: #685061;
+  --line: rgb(42 24 38 / 0.12);
+  --line-strong: rgb(42 24 38 / 0.3);
+  --line-soft: rgb(42 24 38 / 0.07);
+
+  /* Plum: the deep wine-plum of buttons, dark cards and night sections; powder pink tints beside it */
+  --plum: #5a2a4d;
+  --plum-deep: #3f1b36;
+  --violet: #8a3a6a;
+  --lilac: #f2d2de;
+  --haze: #f9e6ec;
+  --on-plum: #fdf3f1;
+  --on-plum-soft: #e2c6d7;
+  --line-plum: rgb(253 243 241 / 0.18);
+
+  /* Light: the warm accents, used sparingly */
+  --sun: #ecba78;
+  --sun-soft: #fae0b8;
+  --peach: #fbe8dc;
+  --danger: #b3261e;
+  --clay-deep: #7c3418;
+  --clay: #a14524;
+
+  /* Tajwid tones: one colour per rule family, used to mark letters in examples */
+  --tone-1: #8a3a6a;
+  --tone-2: #a14524;
+  --tone-3: #7d5010;
+  --tone-4: #3b5f97;
+  --tone-5: #2c6a56;
+  --tone-1-bg: #f2d2de;
+  --tone-2-bg: #f6ddd0;
+  --tone-3-bg: #f6e6c4;
+  --tone-4-bg: #dbe5f3;
+  --tone-5-bg: #dcebe2;
+
+  /* Type */
+  --font: "Mulish", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Cormorant", "Times New Roman", serif;
+  --font-accent: "Cormorant", "Times New Roman", serif;
+  --font-ar: "Amiri", "Geeza Pro", "Noto Naskh Arabic", serif;
+  --font-quran: "Amiri Quran", "Amiri", "Geeza Pro", serif;
+
+  --fs-hero: clamp(2.9rem, 1.75rem + 5.2vw, 6.1rem);
+  --fs-h1: clamp(2.6rem, 1.8rem + 3.6vw, 4.6rem);
+  --fs-h2: clamp(2.15rem, 1.6rem + 2.5vw, 3.5rem);
+  --fs-h3: clamp(1.18rem, 1.1rem + 0.4vw, 1.42rem);
+  --fs-lead: clamp(1.09rem, 1.03rem + 0.35vw, 1.3rem);
+  --fs-body: 1.0625rem;
+  --fs-small: 0.9rem;
+  --fs-tiny: 0.8rem;
+
+  /* Space and shape */
+  --gutter: clamp(1.25rem, 0.6rem + 3vw, 2.75rem);
+  --wide: 76rem;
+  --text: 44rem;
+  --section: clamp(4.25rem, 3rem + 5.5vw, 8.5rem);
+  --r-s: 0.75rem;
+  --r-m: 1.25rem;
+  --r-l: 1.75rem;
+  --r-xl: clamp(1.75rem, 1.2rem + 2vw, 2.75rem);
+  --pill: 999px;
+
+  --veil: rgb(252 245 243 / 0.62);
+  --scrim: rgb(63 27 54 / 0.55);
+  --shadow-1: 0 1px 2px rgb(42 24 38 / 0.05), 0 8px 24px -12px rgb(42 24 38 / 0.14);
+  --shadow-2: 0 2px 4px rgb(42 24 38 / 0.05), 0 28px 60px -28px rgb(42 24 38 / 0.3);
+
+  --ease: cubic-bezier(0.22, 0.8, 0.26, 1);
+  --top-h: 4.5rem;
+}
+
+@media (max-width: 47.99rem) {
+  :root {
+    --top-h: 3.75rem;
+  }
+}

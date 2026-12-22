@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+
+# built by landing/build.mjs and academy/build.mjs
+landing/dist/
+landing/dist-artifact/
+academy/dist/
+academy/dist-artifact/

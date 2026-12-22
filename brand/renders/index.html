@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swadreef Academy — Logo Concepts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
+<style>
+  :root {
+    --ink: #1f2d45;
+    --text: #36404f;
+    --mute: #4f5a6b;
+    --paper: #eef2f6;
+    --ivory: #faf8f3;
+    --sky: #b4c5d7;
+    --gold: #d9b674;
+    --blush: #f1e1da;
+    --glass: rgb(255 255 255 / 0.65);
+    --edge: rgb(255 255 255 / 0.78);
+    --shadow: 0 2px 6px rgb(31 45 69 / 0.05), 0 22px 48px -24px rgb(31 45 69 / 0.35);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: clamp(20px, 3vw, 44px);
+    font: 400 15px/1.55 "Onest", system-ui, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(60% 45% at 12% 8%, rgb(180 197 215 / 0.55), transparent 65%),
+      radial-gradient(50% 40% at 88% 12%, rgb(243 230 203 / 0.65), transparent 65%),
+      radial-gradient(55% 45% at 50% 92%, rgb(241 225 218 / 0.55), transparent 65%),
+      var(--paper);
+    min-height: 100dvh;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  header { margin-bottom: 28px; }
+  .eyebrow {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #85621f;
+  }
+  h1 {
+    margin: 0 0 8px;
+    font-size: clamp(26px, 3vw, 38px);
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+  .lead { margin: 0; max-width: 66ch; color: var(--mute); }
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .sw {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px 6px 8px;
+    border-radius: 999px;
+    background: var(--glass);
+    border: 1px solid var(--edge);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .sw i {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid rgb(31 45 69 / 0.14);
+    display: block;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 20px;
+  }
+  .card {
+    display: grid;
+    gap: 14px;
+    padding: 18px;
+    border-radius: 26px;
+    background: var(--glass);
+    border: 1px solid var(--edge);
+    backdrop-filter: blur(18px) saturate(1.5);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    box-shadow: var(--shadow);
+  }
+  .frame {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    background: var(--ivory);
+    border: 1px solid rgb(31 45 69 / 0.08);
+    aspect-ratio: 4 / 3;
+  }
+  .frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .num {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgb(31 45 69 / 0.9);
+    color: #fffaf0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .meta h2 {
+    margin: 0 0 4px;
+    font-size: 19px;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .meta p { margin: 0; font-size: 14px; color: var(--mute); }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .tags span {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.72);
+    border: 1px solid rgb(31 45 69 / 0.08);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .file {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--mute);
+    padding-top: 8px;
+    border-top: 1px solid rgb(31 45 69 / 0.08);
+  }
+  .file code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--ink);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Brand Exploration · Swadreef Academy</p>
+    <h1>Four Logo Concepts for the Quran Learning Platform</h1>
+    <p class="lead">Aligned with the landing and academy cabinet palette (<code>landing/src/css/tokens.css</code>) — deep navy ink, soft sky, champagne gold, and warm ivory — tailored for a serene women's online Quran academy.</p>
+    <div class="swatches">
+      <span class="sw"><i style="background:#1f2d45"></i>Navy Ink #1F2D45</span>
+      <span class="sw"><i style="background:#b4c5d7"></i>Soft Sky #B4C5D7</span>
+      <span class="sw"><i style="background:#d9b674"></i>Champagne Gold #D9B674</span>
+      <span class="sw"><i style="background:#f1e1da"></i>Powder Blush #F1E1DA</span>
+      <span class="sw"><i style="background:#faf8f3"></i>Warm Ivory #FAF8F3</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <article class="card">
+      <div class="frame">
+        <span class="num">01</span>
+        <img src="01-mihrab-quran.png" alt="Concept 1: Mihrab Arch, Open Quran and Light Star">
+      </div>
+      <div class="meta">
+        <h2>1. Mihrab Arch &amp; Open Mushaf</h2>
+        <p>Pointed Islamic arch framing an open Quran beneath a four-point star of clarity (noor). Echoes the Madina minaret hero aesthetic with calm academic poise.</p>
+        <div class="tags"><span>Architectural</span><span>Scholarly</span><span>Symmetrical</span></div>
+      </div>
+      <div class="file"><code>01-mihrab-quran.png</code><span>1152 × 864 px</span></div>
+    </article>
+
+    <article class="card">
+      <div class="frame">
+        <span class="num">02</span>
+        <img src="02-botanical-crescent.png" alt="Concept 2: Botanical Bloom, Open Pages and Crescent">
+      </div>
+      <div class="meta">
+        <h2>2. Botanical Bloom &amp; Crescent</h2>
+        <p>Stylized Ottoman tulip/lotus silhouette whose lower leaves open like Quran pages, incorporating sky and blush powder accents beneath a gold crescent and star.</p>
+        <div class="tags"><span>Feminine</span><span>Botanical</span><span>Warm &amp; Serene</span></div>
+      </div>
+      <div class="file"><code>02-botanical-crescent.png</code><span>1152 × 864 px</span></div>
+    </article>
+
+    <article class="card">
+      <div class="frame">
+        <span class="num">03</span>
+        <img src="03-s-monogram.png" alt="Concept 3: Calligraphic S Reed-Pen Monogram">
+      </div>
+      <div class="meta">
+        <h2>3. Calligraphic "S" Monogram</h2>
+        <p>Flowing qalam (reed-pen) ribbon "S" paired with a sky-blue inner flow, subtle book-page wave base, and gold diamond nuqta. Ultra-legible at favicon and header sizes.</p>
+        <div class="tags"><span>Icon-First</span><span>Modern Ed-Tech</span><span>High Scalability</span></div>
+      </div>
+      <div class="file"><code>03-s-monogram.png</code><span>1152 × 864 px</span></div>
+    </article>
+
+    <article class="card">
+      <div class="frame">
+        <span class="num">04</span>
+        <img src="04-floral-rosette.png" alt="Concept 4: Eight-Fold Floral Rosette and Open Quran">
+      </div>
+      <div class="meta">
+        <h2>4. Eight-Fold Floral Rosette</h2>
+        <p>Scalloped Rub el Hizb geometric star with interlaced sky-blue inner arches cradling an open Quran and gold spark. Balances heritage geometry with gentle grace.</p>
+        <div class="tags"><span>Heritage Seal</span><span>Rub el Hizb</span><span>Academic Crest</span></div>
+      </div>
+      <div class="file"><code>04-floral-rosette.png</code><span>1152 × 864 px</span></div>
+    </article>
+  </main>
+</div>
+</body>
+</html>

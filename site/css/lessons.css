@@ -1,0 +1,923 @@
+/* Lesson examples: the topics index, the lesson body blocks, the 3D makhraj viewer and the letter map. */
+
+/* ───── Tone colours of the tajweed rules (see js/features/tones.js) ───── */
+.hue-1 {
+  --hue: var(--tone-1);
+  --hue-bg: var(--tone-1-bg);
+}
+.hue-2 {
+  --hue: var(--tone-2);
+  --hue-bg: var(--tone-2-bg);
+}
+.hue-3 {
+  --hue: var(--tone-3);
+  --hue-bg: var(--tone-3-bg);
+}
+.hue-4 {
+  --hue: var(--tone-4);
+  --hue-bg: var(--tone-4-bg);
+}
+.hue-5 {
+  --hue: var(--tone-5);
+  --hue-bg: var(--tone-5-bg);
+}
+
+/* The part of an ayah a note is about */
+.lsn mark {
+  padding: 0 0.12em;
+  border-radius: 0.3em;
+  background: var(--hue-bg, var(--lilac));
+  color: var(--hue, var(--violet));
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* The first section continues the page header, which already leaves room below itself */
+.page-head + .lsn-first {
+  padding-top: 0;
+}
+.lsn-stack {
+  --gap: clamp(1.75rem, 1.2rem + 2vw, 3rem);
+}
+.lsn-ref {
+  font-style: normal;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink-mute);
+}
+
+/* ───── In plain words ───── */
+.lsn-plain {
+  align-items: start;
+}
+.lsn-say {
+  padding-left: clamp(1rem, 0.6rem + 1.2vw, 1.75rem);
+  border-left: 2px solid var(--sun);
+  font-size: clamp(1.25rem, 1.05rem + 0.9vw, 1.75rem);
+  line-height: 1.42;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+/* ───── Rules: one card per rule, in the rule's colour ───── */
+.rules {
+  align-items: stretch;
+}
+.rule {
+  grid-template-rows: auto auto 1fr;
+  gap: 1.1rem;
+  padding: 0.6rem 0.6rem 1.25rem;
+}
+.rule > :not(.rule-art) {
+  padding-inline: 0.8rem;
+}
+.rule-art {
+  position: relative;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  align-content: center;
+  min-height: 9.5rem;
+  padding: 1.75rem 1rem 1.1rem;
+  border-radius: calc(var(--r-l) - 0.5rem);
+  background: var(--hue-bg);
+  color: var(--hue);
+  text-align: center;
+}
+.rule-num {
+  position: absolute;
+  top: 0.85rem;
+  left: 1rem;
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+.rule-art .rule-ar {
+  font-size: clamp(2.1rem, 1.75rem + 1.3vw, 2.75rem);
+  line-height: 1.45;
+}
+.rule-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.rule-art .rule-keys {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+.rule-keys span {
+  display: grid;
+  place-items: center;
+  min-width: 2.4rem;
+  height: 2.4rem;
+  padding: 0 0.45rem 0.2rem;
+  border-radius: var(--r-s);
+  background: var(--card);
+}
+.rule-body {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+}
+.rule-gist {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+.card .rule-gist {
+  color: var(--hue);
+}
+/* Madd length: one bar per count, solid for the counts always held, light for the ones that may be added */
+.beats {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+.beats i {
+  width: 1.15rem;
+  height: 0.6rem;
+  border-radius: var(--pill);
+  background: var(--hue);
+}
+.beats i.more {
+  background: var(--hue-bg);
+  background: color-mix(in srgb, var(--hue) 28%, transparent);
+}
+.rule-ex {
+  align-self: end;
+  display: grid;
+}
+.rule-ex li {
+  display: grid;
+  gap: 0.15rem;
+  padding-top: 0.9rem;
+  margin-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+.rule-ex li:first-child {
+  margin-top: 0;
+}
+.rule-ex .quran {
+  font-size: clamp(1.55rem, 1.35rem + 0.7vw, 1.95rem);
+  line-height: 1.85;
+  color: var(--plum);
+}
+
+/* ───── Letters with one Quranic word each ───── */
+.lsn-letters {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+}
+.lsn-letters .card {
+  justify-items: center;
+  gap: 0.6rem;
+  text-align: center;
+}
+.lsn-letters .glyph {
+  --glyph: clamp(4rem, 3.4rem + 2vw, 5rem);
+}
+/* base.css enlarges Arabic spans inside list items; a tile sets its own size */
+.lsn-letters li .glyph,
+.entries .entry-letter .glyph {
+  font-size: calc(var(--glyph) * 0.52);
+  line-height: 1;
+}
+.lsn-letters .quran {
+  font-size: clamp(1.5rem, 1.3rem + 0.7vw, 1.85rem);
+  line-height: 1.7;
+  color: var(--plum);
+}
+@media (max-width: 35.99rem) {
+  .lsn-letters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+  .lsn-letters .card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: start;
+    gap: 1rem;
+    padding: 0.7rem 1.1rem 0.7rem 0.7rem;
+    text-align: left;
+  }
+  .lsn-letters .glyph {
+    --glyph: 3.5rem;
+  }
+}
+
+/* ───── Entries: a glossary of notions, the Arabic sample on the left ───── */
+.entries {
+  gap: 0;
+  padding-block: 0.4rem;
+}
+.entries li {
+  display: grid;
+  grid-template-columns: minmax(7rem, 12rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem 1.75rem;
+  padding: 1.1rem 0;
+  border-top: 1px solid var(--line);
+}
+.entries li:first-child {
+  border-top: 0;
+}
+.entry-ar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.15rem 0.6rem;
+  min-height: 4.75rem;
+  padding: 0.45rem 0.9rem 0.65rem;
+  border-radius: var(--r-m);
+  background: var(--lilac);
+  color: var(--plum);
+  text-align: center;
+}
+.entries .entry-ar {
+  font-size: clamp(1.9rem, 1.6rem + 1vw, 2.5rem);
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+.entry-text {
+  display: grid;
+  gap: 0.3rem;
+}
+.entry-text h3 {
+  font-size: clamp(1.1rem, 1.05rem + 0.3vw, 1.3rem);
+}
+.entry-letter .glyph {
+  --glyph: 3rem;
+}
+@media (max-width: 35.99rem) {
+  .entries li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .entry-ar {
+    min-height: 4rem;
+  }
+}
+
+/* ───── Right in the Quran ───── */
+.examples .card {
+  align-content: start;
+}
+.examples .ayah .quran {
+  font-size: clamp(1.65rem, 1.4rem + 1vw, 2.2rem);
+  line-height: 1.9;
+}
+.examples figcaption p {
+  color: var(--ink-soft);
+}
+
+/* ───── Self-check ───── */
+.selfcheck {
+  max-width: 48rem;
+  gap: 1.25rem;
+}
+.selfcheck h3 {
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.6rem);
+  line-height: 1.3;
+}
+.selfcheck-opts {
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.selfcheck-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 3.5rem;
+  padding: 0.6rem 1.1rem;
+  border-radius: var(--r-m);
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+.selfcheck-opt:hover {
+  border-color: var(--violet);
+}
+.selfcheck-opt [lang="ar"] {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+.selfcheck-dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  color: var(--card);
+}
+.selfcheck-dot svg {
+  display: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  stroke-width: 2.6;
+}
+.selfcheck-opt[data-result="right"] {
+  border-color: var(--tone-5);
+  background: var(--tone-5-bg);
+}
+.selfcheck-opt[data-result="right"] .selfcheck-dot {
+  border-color: var(--tone-5);
+  background: var(--tone-5);
+}
+.selfcheck-opt[data-result="right"] .yes,
+.selfcheck-opt[data-result="wrong"] .no {
+  display: block;
+}
+.selfcheck-opt[data-result="wrong"] {
+  border-color: var(--clay);
+  background: var(--tone-2-bg);
+}
+.selfcheck-opt[data-result="wrong"] .selfcheck-dot {
+  border-color: var(--clay);
+  background: var(--clay);
+}
+.selfcheck-out {
+  padding: 1rem 1.2rem;
+  border-radius: var(--r-m);
+  background: var(--peach);
+  font-weight: 600;
+}
+.selfcheck[data-result="right"] .selfcheck-out {
+  background: var(--tone-5-bg);
+}
+.selfcheck-out:empty {
+  display: none;
+}
+
+/* ───── Previous and next lesson ───── */
+.pager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+.pager-link {
+  overflow: hidden;
+  align-content: end;
+  gap: 0.4rem;
+  min-height: 9rem;
+}
+.pager-link > :not(.pager-ar) {
+  position: relative;
+}
+.pager-link.next {
+  justify-items: end;
+  text-align: right;
+}
+.pager-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--ink-mute);
+}
+.pager-label svg {
+  width: 1rem;
+  height: 1rem;
+  transition: transform 0.25s var(--ease);
+}
+.pager-link:hover .pager-label svg {
+  transform: translateX(-3px);
+}
+.pager-link.next:hover .pager-label svg {
+  transform: translateX(3px);
+}
+.pager-name {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+.pager-ar {
+  position: absolute;
+  top: 50%;
+  right: 1.6rem;
+  transform: translateY(-50%);
+  font: 400 clamp(2.6rem, 2rem + 2vw, 3.6rem) / 1.3 var(--font-ar);
+  color: var(--lilac);
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* Decoration only: drawn from an attribute so it is not read or tested as text */
+.pager-ar::before {
+  content: attr(data-ar);
+}
+.pager-link.next .pager-ar {
+  right: auto;
+  left: 1.6rem;
+}
+@media (max-width: 43.99rem) {
+  .pager {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .pager-link {
+    min-height: 7rem;
+  }
+}
+
+/* ───── Letter after nun ───── */
+.lmap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(1.5rem, 1rem + 2.5vw, 3.5rem);
+  align-items: start;
+}
+.lmap-keys {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.lmap-key {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-height: 2.75rem;
+  padding-bottom: 0.15em;
+  border-radius: var(--r-s);
+  border: 1.5px solid transparent;
+  background: var(--hue-bg);
+  color: var(--hue);
+  font-size: clamp(1.45rem, 1.15rem + 1vw, 2rem);
+  line-height: 1;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.2s,
+    transform 0.25s var(--ease);
+}
+.lmap-key:hover {
+  border-color: var(--hue);
+}
+.lmap-key[aria-pressed="true"] {
+  background: var(--hue);
+  color: var(--card);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-1);
+}
+.lmap-side {
+  display: grid;
+  gap: 1rem;
+}
+.lmap-out {
+  display: grid;
+  gap: 1.25rem;
+  min-height: 15rem;
+  align-content: space-between;
+  padding: clamp(1.3rem, 1rem + 1vw, 1.9rem);
+  border-radius: var(--r-l);
+  background: var(--hue-bg);
+}
+.lmap-say {
+  display: grid;
+  gap: 0.4rem;
+}
+.lmap-say h3 {
+  color: var(--hue);
+  font-size: clamp(1.35rem, 1.2rem + 0.6vw, 1.75rem);
+}
+.lmap-word {
+  display: grid;
+  gap: 0.1rem;
+}
+.lmap-word .quran {
+  font-size: clamp(2.1rem, 1.7rem + 1.6vw, 3rem);
+  line-height: 1.7;
+  color: var(--plum);
+}
+.lmap-word cite {
+  font-style: normal;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+.lmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+  font-size: var(--fs-small);
+  color: var(--ink-soft);
+}
+.lmap-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.lmap-legend i {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--hue);
+}
+@media (max-width: 55.99rem) {
+  .lmap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 47.99rem) {
+  .lmap-keys {
+    grid-template-columns: repeat(auto-fill, minmax(2.85rem, 1fr));
+    gap: 0.4rem;
+  }
+  .lmap-out {
+    min-height: 0;
+  }
+}
+
+/* ───── 3D makhraj viewer ───── */
+.mx {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: clamp(1.25rem, 0.8rem + 2vw, 2.75rem);
+  align-items: start;
+}
+/* Side by side from tablet width up, so the controls stay next to the model; on a phone the model comes first */
+@media (max-width: 47.99rem) {
+  .mx {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.mx-view {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+.mx-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 560 / 590;
+  border-radius: var(--r-xl);
+  border: 1px solid var(--line-soft);
+  background: radial-gradient(75% 65% at 50% 42%, var(--card) 35%, var(--paper-deep));
+  box-shadow: var(--shadow-1);
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mx-stage[data-view="front"] {
+  background: radial-gradient(70% 60% at 50% 45%, var(--card), var(--peach) 85%);
+}
+.mx-still,
+.mx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* The still picture has a white ground; multiply lets the stage's own light show through it */
+.mx-still {
+  mix-blend-mode: multiply;
+  transition: opacity 0.4s;
+}
+.mx-canvas {
+  opacity: 0;
+  visibility: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  transition: opacity 0.4s;
+}
+.mx-canvas:active {
+  cursor: grabbing;
+}
+.mx-stage[data-view="side"][data-side="ready"] .mx-side,
+.mx-stage[data-view="front"][data-front="ready"] .mx-front {
+  opacity: 1;
+  visibility: visible;
+}
+.mx-stage[data-view="side"][data-side="ready"] .mx-still,
+.mx-stage:not([data-view="side"]) .mx-still {
+  opacity: 0;
+}
+
+/* Throat close-up: a picture with a frame around the part of the throat that is chosen */
+.mx-throat {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  place-items: center;
+  overflow: hidden;
+  background: var(--paper);
+}
+.mx-stage[data-view="throat"] .mx-throat {
+  display: grid;
+}
+.mx-throat-in {
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 806 / 1272;
+  transform: translate(var(--tx, 0), var(--ty, 0)) scale(var(--tz, 1));
+}
+.mx-throat-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  -webkit-user-drag: none;
+}
+.mx-band {
+  position: absolute;
+  left: 8%;
+  right: 6.5%;
+  top: 37%;
+  height: 25%;
+  border: 2.5px solid var(--plum);
+  border-radius: var(--r-m);
+  box-shadow: 0 0 0 100vmax var(--veil);
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--paper) 62%, transparent);
+  transition:
+    top 0.35s var(--ease),
+    height 0.35s var(--ease);
+}
+.mx-band[data-band="3"] {
+  top: 2%;
+  height: 28%;
+}
+.mx-band[data-band="1"] {
+  top: 71%;
+  height: 27%;
+}
+
+/* Marker of the point with its letters, placed by the model */
+.mx-pin {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  z-index: 2;
+  display: none;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.mx-stage[data-view="side"][data-side="ready"] .mx-pin,
+.mx-stage[data-view="front"][data-front="ready"] .mx-pin {
+  display: block;
+}
+.mx-pin::before {
+  content: "";
+  position: absolute;
+  left: -0.45rem;
+  top: -0.45rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--plum);
+  border: 2.5px solid var(--card);
+  box-shadow: var(--shadow-1);
+}
+.mx-pin b {
+  position: absolute;
+  left: 0;
+  bottom: 0.9rem;
+  transform: translateX(-50%);
+  padding: 0.05rem 0.85rem 0.3rem;
+  border-radius: var(--pill);
+  background: var(--card);
+  color: var(--plum);
+  box-shadow: var(--shadow-1);
+  font-size: 1.55rem;
+  line-height: 1.35;
+  word-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+/* Loading and error note */
+.mx-msg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  display: none;
+  justify-items: center;
+  gap: 0.8rem;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.9rem 1.2rem;
+  border-radius: var(--r-m);
+  border: 1px solid var(--line-soft);
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+  transform: translate(-50%, -50%);
+}
+.mx-stage[data-msg="loading"] .mx-msg,
+.mx-stage[data-msg="error"] .mx-msg {
+  display: grid;
+}
+/* While the side model loads, its still picture is already there: the note steps aside to the top */
+.mx-stage[data-view="side"] .mx-msg {
+  top: 1rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--pill);
+  font-size: var(--fs-small);
+  transform: translateX(-50%);
+}
+
+/* Lip switch and zoom buttons over the picture */
+.mx-lips {
+  position: absolute;
+  left: 0.9rem;
+  bottom: 0.9rem;
+  z-index: 3;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+.mx-lips button {
+  min-width: 3.25rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem 0.25rem;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.mx-zoom {
+  position: absolute;
+  right: 0.9rem;
+  bottom: 0.9rem;
+  z-index: 3;
+  display: grid;
+  gap: 0.5rem;
+}
+/* Nothing to zoom while the front model loads or failed */
+.mx-stage[data-view="front"]:not([data-front="ready"]) .mx-zoom {
+  display: none;
+}
+.mx-zoom .round-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-color: var(--line-soft);
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+.mx-zoom .round-btn:hover {
+  background: var(--paper);
+}
+.mx-views button {
+  min-height: 2.75rem;
+}
+.tone-haze .mx-views {
+  background: var(--card);
+}
+.mx-hint {
+  max-width: 38rem;
+}
+
+/* The chosen point: a dark card like the letter stage on the home page */
+.mx-panel {
+  display: grid;
+  gap: 1rem;
+}
+.mx-info {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  gap: 0.5rem;
+  padding: clamp(1.3rem, 1rem + 1.3vw, 2.1rem);
+  border-radius: var(--r-xl);
+  background: var(--plum);
+  color: var(--on-plum);
+}
+.mx-info::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(16rem 13rem at 88% 0%, color-mix(in srgb, var(--sun) 38%, transparent), transparent 70%),
+    radial-gradient(22rem 16rem at 0% 100%, color-mix(in srgb, var(--violet) 55%, transparent), transparent 70%);
+}
+.mx-info :focus-visible {
+  outline-color: var(--sun);
+}
+.mx-count {
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--sun-soft);
+}
+.mx-info .mx-letters {
+  font-size: clamp(3rem, 2.3rem + 2.6vw, 4.5rem);
+  line-height: 1.35;
+  word-spacing: 0.12em;
+  text-shadow: 0 0 40px color-mix(in srgb, var(--sun) 35%, transparent);
+}
+.mx-text {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+  min-height: 8rem;
+}
+.mx-text p {
+  color: var(--on-plum-soft);
+}
+.mx-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+.mx-info .round-btn {
+  border-color: var(--line-plum);
+  color: var(--on-plum);
+}
+.mx-info .round-btn:hover {
+  background: var(--line-plum);
+  background: color-mix(in srgb, var(--on-plum) 10%, transparent);
+}
+.mx-bar {
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--line-plum);
+  overflow: hidden;
+}
+.mx-bar i {
+  display: block;
+  height: 100%;
+  width: calc(var(--p, 0) * 100%);
+  background: var(--sun);
+  transition: width 0.6s var(--ease);
+}
+
+/* Area and letter picker */
+.mx-pick {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1.1rem, 0.9rem + 1vw, 1.6rem);
+  border-radius: var(--r-l);
+  border: 1px solid var(--line-soft);
+  background: var(--card);
+}
+.mx-areas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.mx-areas .chip {
+  min-height: 2.75rem;
+  padding: 0.35rem 1.05rem;
+  font-weight: 600;
+}
+.mx-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.mx-key {
+  min-width: 3.25rem;
+  min-height: 3.25rem;
+  padding: 0 0.9rem 0.35rem;
+  border-radius: var(--r-m);
+  border: 1.5px solid transparent;
+  background: var(--haze);
+  color: var(--plum);
+  font-size: 1.7rem;
+  line-height: 1.3;
+  word-spacing: 0.1em;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.2s;
+}
+.mx-key:hover {
+  border-color: var(--violet);
+}
+.mx-key[aria-pressed="true"] {
+  background: var(--plum);
+  color: var(--on-plum);
+}
+.mx-source {
+  margin-top: 1.5rem;
+}

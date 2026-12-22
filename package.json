@@ -1,0 +1,24 @@
+{
+  "name": "swadreef-site",
+  "private": true,
+  "type": "module",
+  "description": "Swadreef Academy: the full site (site/, static, no build step), the landing (landing/, built to static HTML) and the demo cabinet (academy/, built to static files).",
+  "scripts": {
+    "serve": "python3 -m http.server 8771 --bind 127.0.0.1 --directory site",
+    "test": "node tests/smoke.mjs && node --test tests/e2e.test.mjs",
+    "landing:build": "node landing/build.mjs",
+    "landing:artifact": "node landing/build.mjs --artifact",
+    "landing:serve": "python3 -m http.server 8773 --bind 127.0.0.1 --directory landing/dist",
+    "landing:test": "node landing/build.mjs && node --test tests/landing.test.mjs",
+    "academy:build": "node academy/build.mjs",
+    "academy:artifact": "node academy/build.mjs --artifact",
+    "academy:serve": "python3 -m http.server 8774 --bind 127.0.0.1 --directory academy/dist",
+    "academy:test": "node academy/build.mjs && node --test tests/academy.test.mjs",
+    "format": "prettier --write \"site/**/*.{js,css,html}\" \"landing/*.mjs\" \"landing/src/**/*.{js,css}\" \"academy/*.mjs\" \"academy/src/**/*.{js,css}\" \"tests/*.mjs\" README.md"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "playwright-core": "^1.49.0",
+    "prettier": "^3.4.0"
+  }
+}

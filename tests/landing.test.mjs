@@ -55,6 +55,19 @@ const open = async (path = 'index.html', { viewport = SIZES.phone, motion = 'red
   return { page, errors, close: () => ctx.close() };
 };
 
+/** How far the page sticks out sideways, and the innermost elements that do it (a failure then names the culprit). */
+const tooWide = (page) =>
+  page.evaluate(() => {
+    const px = document.documentElement.scrollWidth - innerWidth;
+    if (px <= 0) return null;
+    const out = [...document.querySelectorAll('body *')].filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.width && r.right > innerWidth + 0.5 && !e.closest('.aurora, .scroller, .hero-photo');
+    });
+    const inner = out.filter((e) => !out.some((o) => o !== e && e.contains(o)));
+    return `${px}px: ${inner.map((e) => `<${e.localName} class="${e.getAttribute('class') ?? ''}"> ${e.textContent.trim().slice(0, 40)}`).join(' | ')}`;
+  });
+
 const html = (path) => readFileSync(join(DIST, path), 'utf8');
 const attrs = (src, tag) => [...src.matchAll(new RegExp(`<${tag}\\b([^>]*)>`, 'g'))].map((m) => m[1]);
 const attr = (tagAttrs, name) => tagAttrs.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
@@ -125,8 +138,7 @@ test('the pages load clean and never scroll sideways, from a small phone to a wi
     for (const [name, viewport] of Object.entries(SIZES)) {
       const { page, errors, close } = await open(path, { viewport });
       await page.evaluate(() => document.fonts.ready);
-      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-      assert.ok(wide <= 0, `${path} at ${name} is ${wide}px too wide`);
+      assert.equal(await tooWide(page), null, `${path} at ${name} is too wide`);
       assert.deepEqual(errors, [], `${path} at ${name}`);
       await close();
     }
@@ -137,8 +149,7 @@ test('a wider system font, shown until the web font loads, does not push the pag
   for (const path of LANDINGS) {
     const { page, close } = await open(path, { viewport: SIZES.tiny });
     await page.addStyleTag({ content: ':root{--font:Verdana,"DejaVu Sans",sans-serif!important} *{letter-spacing:0.08em!important}' });
-    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    assert.ok(wide <= 0, `${path} is ${wide}px too wide`);
+    assert.equal(await tooWide(page), null, `${path} is too wide`);
     await close();
   }
 });

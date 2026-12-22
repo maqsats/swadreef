@@ -332,6 +332,7 @@ strong {
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
+  max-width: 100%;
   min-height: 3.1rem;
   padding: 0.65rem 1.45rem;
   border-radius: var(--pill);
@@ -370,6 +371,10 @@ strong {
 .btn:active {
   transform: scale(0.97);
   transition-duration: 0.12s;
+}
+.btn > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .btn .i {
   transition: transform 0.4s var(--spring);

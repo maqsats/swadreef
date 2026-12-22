@@ -1029,6 +1029,7 @@
 }
 .invite {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 1.1rem;
   max-width: 52rem;

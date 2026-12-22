@@ -17,6 +17,7 @@ import {
   useApp,
   useBusy,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from './lib.js';
@@ -339,7 +340,7 @@ const VoiceAnswer = ({ id, voice, onChange, onState }) => {
     return () => removeEventListener('online', send);
   }, [failed]);
   const state = rec.state === 'recording' ? 'recording' : !rec.take ? '' : failed ? 'failed' : 'sending';
-  useEffect(() => onState(state), [state]);
+  useLayoutEffect(() => onState(state), [state]); // before the screen is drawn: the verdict buttons wait from the first moment
   if (state === 'failed')
     return html`<div class="stack">
       <${Player} src=${rec.take.url} seconds=${rec.take.seconds} label=${t('Голосовой ответ', 'Дауыстық жауап')} />

@@ -109,7 +109,11 @@ export const visitor = async (browser, url, { login, hash = '', size = 'desktop'
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('script: ' + e.message));
-  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && errors.push(`console: ${m.text()} ${m.location().url}`));
+  page.on('console', (m) => {
+    /* a computer without a graphics card (CI) tells how slowly it draws the 3D model: no fault of the page */
+    if (m.text().includes('GL Driver Message (OpenGL, Performance')) return;
+    if (['error', 'warning'].includes(m.type())) errors.push(`console: ${m.text()} ${m.location().url}`);
+  });
   await page.goto(url + hash);
   await page.locator('h1').first().waitFor();
   const seen = async (text) => void (await page.locator('.toast', { hasText: text }).waitFor());
@@ -142,6 +146,15 @@ const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/
 /** Everything axe has to say about the page, one line for each element. */
 export const axe = async (page) => {
   if (!(await page.evaluate(() => Boolean(window.axe)))) await page.evaluate(axeSource);
+  /* colours are measured once they have stopped changing */
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished),
+    ),
+  );
   const found = await page.evaluate(() =>
     window.axe.run(document, { preload: false, runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'] }),
   );

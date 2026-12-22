@@ -30,8 +30,9 @@ import {
   weekdaysFull,
 } from '../site/js/content/enroll.js';
 
-/* The public address of the landing. Canonical links, language alternates and the link preview are built from it. */
-export const SITE_URL = 'https://swadreef.com/';
+/* The public address of the landing. Canonical links, language alternates and the link preview are built from it.
+   SITE_URL in the environment overrides it, for a copy served from another address (GitHub Pages does this). */
+export const SITE_URL = (process.env.SITE_URL || 'https://swadreef.com').replace(/\/*$/, '/');
 
 /* Monday first, the way the week is shown in Kazakhstan */
 const WEEK = [1, 2, 3, 4, 5, 6, 0];

@@ -6,3 +6,6 @@ landing/dist/
 landing/dist-artifact/
 academy/dist/
 academy/dist-artifact/
+
+# built by scripts/build-pages.mjs
+_site/

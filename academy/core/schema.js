@@ -4,7 +4,7 @@
  *
  * MIGRATIONS only grows: a new entry takes a database from version n to n + 1. Never edit an entry that has shipped.
  */
-const MIGRATIONS = [
+export const MIGRATIONS = [
   `
   CREATE TABLE users (
     id TEXT PRIMARY KEY,
@@ -145,6 +145,70 @@ const MIGRATIONS = [
     seen_at INTEGER                            -- when the student opened the review
   );
   CREATE INDEX submissions_assignment ON submissions (assignment_id);
+  `,
+  `
+  CREATE TABLE reading (                       -- the diary: one row for each day she did something
+    student_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    minutes INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 0,         -- she sent a recording, finished a task or repeated a surah
+    note TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (student_id, day)
+  ) WITHOUT ROWID;
+  INSERT INTO reading (student_id, day, active)
+    SELECT DISTINCT a.student_id, date(s.created_at / 1000 + 18000, 'unixepoch'), 1
+    FROM submissions s JOIN assignments a ON a.id = s.assignment_id;
+  CREATE TABLE surahs (                        -- what she knows by heart
+    student_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE,
+    surah INTEGER NOT NULL,
+    ayahs INTEGER NOT NULL,                    -- so many from its beginning
+    heard INTEGER NOT NULL,                    -- so many of them the teacher has accepted
+    step INTEGER NOT NULL,                     -- how far the pauses between repetitions have grown
+    next_on TEXT NOT NULL,
+    PRIMARY KEY (student_id, surah)
+  ) WITHOUT ROWID;
+  ALTER TABLE students ADD COLUMN goal INTEGER NOT NULL DEFAULT 15;      -- minutes of reading a day
+  ALTER TABLE students ADD COLUMN letters TEXT NOT NULL DEFAULT '{}';    -- the trainer: { letter: 0-3 }
+  ALTER TABLE attendance ADD COLUMN wishes TEXT NOT NULL DEFAULT '[]';   -- other times she asks for
+  ALTER TABLE attendance ADD COLUMN refused_at INTEGER;                  -- none of them suits the teacher
+  ALTER TABLE users ADD COLUMN calendar TEXT;                            -- the secret in the address of her calendar
+  CREATE UNIQUE INDEX users_calendar ON users (calendar);
+
+  CREATE TABLE news (
+    id TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE,
+    class_id TEXT REFERENCES classes,          -- empty: for all her students
+    text TEXT NOT NULL,
+    until TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX news_teacher ON news (teacher_id, until);
+  CREATE TABLE news_seen (
+    news_id TEXT NOT NULL REFERENCES news ON DELETE CASCADE,
+    student_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE,
+    seen_at INTEGER NOT NULL,
+    PRIMARY KEY (news_id, student_id)
+  ) WITHOUT ROWID;
+  CREATE TABLE breaks (                        -- days without lessons, both ends included
+    id TEXT PRIMARY KEY,
+    teacher_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE,
+    first TEXT NOT NULL,
+    last TEXT NOT NULL,
+    news_id TEXT REFERENCES news ON DELETE SET NULL, -- what her students were told about it
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX breaks_teacher ON breaks (teacher_id, last);
+  ALTER TABLE lessons ADD COLUMN break_id TEXT REFERENCES breaks; -- it was cancelled together with others
+  CREATE TABLE certificates (
+    id TEXT PRIMARY KEY,
+    student_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE,
+    teacher_id TEXT NOT NULL REFERENCES users,
+    title TEXT NOT NULL,
+    note TEXT NOT NULL,
+    issued_on TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX certificates_student ON certificates (student_id);
   `,
 ];
 

@@ -6,6 +6,7 @@ import { Action, Avatar, Confirm, Dialog, Head, Input, Password, Submit, useForm
 import { errorText } from './text.js';
 import { Lang } from './sign-in.js';
 import { LinkDialog } from './students.js';
+import { PhoneCalendar } from './calendar.js';
 
 export const signOut = async () => {
   try {
@@ -165,6 +166,7 @@ export const Profile = () => {
           <h2 class="h3" id="lang-h">${t('Язык', 'Тіл')}</h2>
           <${Lang} />
         </section>
+        <${PhoneCalendar} s=${s} />
         <section class="card glass" aria-labelledby="safe-h">
           <h2 class="h3" id="safe-h">${t('Вход и безопасность', 'Кіру және қауіпсіздік')}</h2>
           <${NewPassword} />

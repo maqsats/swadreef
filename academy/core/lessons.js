@@ -5,7 +5,7 @@
  * A lesson takes one from the student's package when she was there or missed it without warning. The academy's rule:
  * a lesson may be moved when the student says so 24 hours before.
  */
-import { DAY, dayStart, Fail, HOUR, idOf, int, list, newId, occurrences, oneOf, text } from './lib.js';
+import { dateOf, DAY, dayStart, Fail, HOUR, idOf, int, list, newId, occurrences, oneOf, text } from './lib.js';
 
 const AHEAD = 35 * DAY;
 export const NOTICE = 24 * HOUR;
@@ -24,18 +24,41 @@ const own = (ctx, id) => {
 export const generate = (ctx, classRow) => {
   const to = ctx.now + AHEAD;
   if (classRow.archived_at || to - classRow.generated_to < DAY) return;
+  const breaks = ctx.db.all('SELECT id, first, last FROM breaks WHERE teacher_id = ?', classRow.teacher_id);
   ctx.db.tx(() => {
-    for (const at of occurrences(JSON.parse(classRow.slots), classRow.generated_to, to))
-      ctx.db.run('INSERT OR IGNORE INTO lessons (id, class_id, planned_at, starts_at) VALUES (?, ?, ?, ?)', newId(), classRow.id, at, at);
+    for (const at of occurrences(JSON.parse(classRow.slots), classRow.generated_to, to)) {
+      const day = dateOf(at);
+      const off = breaks.find((b) => b.first <= day && day <= b.last)?.id ?? null;
+      ctx.db.run(
+        'INSERT OR IGNORE INTO lessons (id, class_id, planned_at, starts_at, status, break_id) VALUES (?, ?, ?, ?, ?, ?)',
+        newId(),
+        classRow.id,
+        at,
+        at,
+        off ? 'cancelled' : 'planned',
+        off,
+      );
+    }
     ctx.db.run('UPDATE classes SET generated_to = ? WHERE id = ?', to, classRow.id);
   });
+};
+
+/** The classes of a teacher, or the class of a student, with their lessons made. */
+export const classesOf = (ctx, user) => {
+  const rows =
+    user.role === 'teacher'
+      ? ctx.db.all('SELECT * FROM classes WHERE teacher_id = ? AND archived_at IS NULL ORDER BY title', user.id)
+      : ctx.db.all('SELECT c.* FROM classes c JOIN students s ON s.class_id = c.id WHERE s.user_id = ?', user.id);
+  rows.forEach((c) => generate(ctx, c));
+  return rows;
 };
 
 /** A new schedule: coming lessons it no longer has go away; the ones it keeps, and those that were moved or finished, stay. */
 export const reschedule = (ctx, classId, weekly) => {
   const kept = new Set(occurrences(weekly, ctx.now, ctx.now + AHEAD + DAY));
   const coming = ctx.db.all(
-    "SELECT id, planned_at FROM lessons WHERE class_id = ? AND status = 'planned' AND extra = 0 AND starts_at = planned_at AND starts_at > ?",
+    `SELECT id, planned_at FROM lessons WHERE class_id = ? AND (status = 'planned' OR break_id IS NOT NULL) AND extra = 0
+       AND starts_at = planned_at AND starts_at > ?`,
     classId,
     ctx.now,
   );
@@ -59,8 +82,8 @@ export const balance = (ctx, studentId) => {
   return { paid, used, left: paid - used, last: last ?? 0 };
 };
 
-const startTime = (ctx, v) => {
-  const at = int(v, 'starts_at', ctx.now - 366 * DAY, ctx.now + 366 * DAY);
+const startTime = (ctx, v, field = 'starts_at') => {
+  const at = int(v, field, ctx.now - 366 * DAY, ctx.now + 366 * DAY);
   return at - (at % 6e4);
 };
 
@@ -120,13 +143,13 @@ export const routes = [
         if (starts_at !== undefined) {
           const at = startTime(ctx, starts_at);
           free(ctx, l.class_id, at, id);
-          ctx.db.run("UPDATE lessons SET starts_at = ?, status = 'planned' WHERE id = ?", at, id);
+          ctx.db.run("UPDATE lessons SET starts_at = ?, status = 'planned', break_id = NULL WHERE id = ?", at, id);
           /* "I cannot come" was about the old time */
           if (at !== l.starts_at) ctx.db.run('DELETE FROM attendance WHERE lesson_id = ?', id);
         }
         if (status === 'planned') free(ctx, l.class_id, starts_at === undefined ? l.starts_at : startTime(ctx, starts_at), id);
         if (status !== undefined)
-          ctx.db.run('UPDATE lessons SET status = ? WHERE id = ?', oneOf(status, 'status', ['planned', 'cancelled']), id);
+          ctx.db.run('UPDATE lessons SET status = ?, break_id = NULL WHERE id = ?', oneOf(status, 'status', ['planned', 'cancelled']), id);
         if (ctx.body.topic !== undefined)
           ctx.db.run('UPDATE lessons SET topic = ? WHERE id = ?', text(ctx.body.topic, 'topic', { max: 300 }), id);
       });
@@ -193,20 +216,38 @@ export const routes = [
   [
     'PUT /lessons/:id/away',
     (ctx, { id }) => {
-      studentLesson(ctx, id);
+      const l = studentLesson(ctx, id);
       const note = text(ctx.body.note, 'note', { max: 300 });
+      /* other times that suit her: only for individual lessons, a group does not move for one */
+      const wishes = [
+        ...new Set(list(ctx.body.wishes ?? [], 'wishes', { max: l.kind === 'solo' ? 3 : 0 }, (at) => startTime(ctx, at, 'wishes'))),
+      ];
+      if (wishes.some((at) => at < ctx.now + HOUR || at > ctx.now + AHEAD || at === l.starts_at))
+        throw new Fail(400, 'invalid', { field: 'wishes' });
       if (ctx.body.away === false) ctx.db.run('DELETE FROM attendance WHERE lesson_id = ? AND student_id = ?', id, ctx.user.id);
       else
         ctx.db.run(
-          `INSERT INTO attendance (lesson_id, student_id, away_at, away_note) VALUES (?1, ?2, ?3, ?4)
-           ON CONFLICT (lesson_id, student_id) DO UPDATE SET away_note = ?4, away_at = COALESCE(away_at, ?3)`,
+          `INSERT INTO attendance (lesson_id, student_id, away_at, away_note, wishes) VALUES (?1, ?2, ?3, ?4, ?5)
+           ON CONFLICT (lesson_id, student_id) DO UPDATE SET away_note = ?4, wishes = ?5, refused_at = NULL, away_at = COALESCE(away_at, ?3)`,
           id,
           ctx.user.id,
           ctx.now,
           note,
+          JSON.stringify(wishes.sort((a, b) => a - b)),
         );
       return {};
     },
     { role: 'student' },
+  ],
+  [
+    /* none of the times she asked for suits the teacher: she is told, and can ask for others. To accept one, move the lesson */
+    'POST /lessons/:id/refuse',
+    (ctx, { id }) => {
+      const l = own(ctx, id);
+      if (l.status !== 'planned') throw new Fail(409, 'lesson_closed');
+      ctx.db.run("UPDATE attendance SET wishes = '[]', refused_at = ? WHERE lesson_id = ? AND wishes <> '[]'", ctx.now, id);
+      return {};
+    },
+    { role: 'teacher' },
   ],
 ];

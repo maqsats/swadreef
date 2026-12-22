@@ -1,11 +1,13 @@
 /* The student's screens: today, homework with the recorder, practice, progress and materials. */
 import {
+  atTime,
   cap,
   change,
   clock,
   dateFull,
   dateShort,
   dayName,
+  dayOf,
   DAY,
   dueText,
   duration,
@@ -29,30 +31,80 @@ import {
   whatsapp,
 } from './lib.js';
 import { upload } from './api.js';
+import { FreshNews, ReadNews } from './news.js';
+import { letter } from './quran.js';
+import { ReadingToday } from './reading.js';
+import { Trainer } from './trainer.js';
+import { Certificates } from './papers.js';
 import { Moments, Player, RecordingNow, takes, useRecorder } from './audio.js';
 import { MaterialList } from './materials.js';
-import { Action, Area, Check, Confirm, Dialog, Empty, Head, Meter, Out, Submit, useForm } from './ui.js';
+import { Action, Area, Check, Confirm, Dialog, Empty, Head, Meter, Out, Seg, Submit, useForm } from './ui.js';
 import { attendance, errorText, levels, marks, passportPercent, rules, slotsText, taskStatus } from './text.js';
 
 const LESSON = 50 * MINUTE;
 const unseen = (a) => a.recordings.find((r) => r.review && !r.seen);
 const toBeDone = (a) => a.status === 'new' || a.status === 'redo';
 const toDo = (s) => s.assignments.filter(toBeDone);
-export const studentBadges = (s) => ({ homework: toDo(s).length + s.assignments.filter((a) => a.status === 'done' && unseen(a)).length });
+export const studentBadges = (s) => ({
+  today: s.news.filter((n) => !n.seen).length,
+  homework: toDo(s).length + s.assignments.filter((a) => a.status === 'done' && unseen(a)).length,
+});
 
 /* ───── lesson ───── */
+/** Up to three other times. value: [[day, time], ...] */
+const Wishes = ({ form, first }) => {
+  const value = form.v.wishes;
+  const put = (i, part, x) => form.set('wishes', value.map((w, n) => (n === i ? (part ? [w[0], x] : [x, w[1]]) : w))); // prettier-ignore
+  const error = form.error?.field === 'wishes' ? form.error.text : '';
+  return html`
+    <fieldset class="field" data-field="wishes">
+      <legend>${t('Когда вам удобно, время Астаны', 'Қай уақыт ыңғайлы, Астана уақыты')}</legend>
+      ${value.map(
+        ([day, at], i) => html`
+          <div class="slot-row" key=${i}>
+            <input class="input" type="date" aria-label=${t('День', 'Күні')} min=${dayOf(clock())} max=${dayOf(clock() + 34 * DAY)} value=${day} onInput=${(e) => put(i, 0, e.target.value)} />
+            <input class="input" type="time" aria-label=${t('Время', 'Уақыты')} value=${at} onInput=${(e) => put(i, 1, e.target.value)} />
+            <button type="button" class="round" aria-label=${t('Убрать это время', 'Бұл уақытты алып тастау')} onClick=${() =>
+              form.set(
+                'wishes',
+                value.filter((_, n) => n !== i),
+              )}><${Icon} name="close" /></button>
+          </div>
+        `,
+      )}
+      ${
+        value.length < 3 &&
+        html`<button type="button" class="link" onClick=${() => form.set('wishes', [...value, value.length ? [dayOf(atTime(value.at(-1)[0] || first[0], '12:00') + DAY), value.at(-1)[1]] : first])}>
+        <${Icon} name="plus" /><span>${value.length ? t('Ещё вариант', 'Тағы бір нұсқа') : t('Предложить другое время', 'Басқа уақыт ұсыну')}</span>
+      </button>`
+      }
+      ${error ? html`<p class="error" role="alert">${error}</p>` : html`<p class="hint">${t('Необязательно. До трёх вариантов, и устаза выберет удобный.', 'Міндетті емес. Үш нұсқаға дейін, ұстаз ыңғайлысын таңдайды.')}</p>`}
+    </fieldset>
+  `;
+};
+
 const Away = ({ lesson, solo, onClose }) => {
   const late = lesson.starts_at - clock() < DAY;
-  const form = useForm({ note: '' }, async (v, fail) => {
-    const ok = await change('PUT', `/lessons/${lesson.id}/away`, v, {
-      onError: fail,
-      done: t('Устаза увидит, что вы не сможете прийти.', 'Ұстаз келе алмайтыныңызды көреді.'),
-    });
+  const first = [dayOf(Math.max(lesson.starts_at, clock()) + DAY), time(lesson.starts_at)];
+  const form = useForm({ note: lesson.away_note ?? '', wishes: lesson.wishes.map((at) => [dayOf(at), time(at)]) }, async (v, fail) => {
+    if (v.wishes.some(([day, at]) => !day || !at))
+      return form.setError({ field: 'wishes', text: t('Выберите день и время.', 'Күн мен уақытты таңдаңыз.') });
+    const ok = await change(
+      'PUT',
+      `/lessons/${lesson.id}/away`,
+      { note: v.note, wishes: v.wishes.map(([day, at]) => atTime(day, at)) },
+      {
+        onError: fail,
+        done: v.wishes.length
+          ? t('Устаза увидит вашу просьбу.', 'Ұстаз өтінішіңізді көреді.')
+          : t('Устаза увидит, что вы не сможете прийти.', 'Ұстаз келе алмайтыныңызды көреді.'),
+      },
+    );
     if (ok) onClose();
   });
   return html`
     <${Dialog} title=${t('Не смогу прийти', 'Келе алмаймын')} onClose=${onClose}>
-      <form class="form" onSubmit=${form.submit}>
+      <form class="form" onSubmit=${form.submit} novalidate>
         <p>${cap(dateFull(lesson.starts_at))}, ${time(lesson.starts_at)}</p>
         ${
           solo &&
@@ -64,16 +116,18 @@ const Away = ({ lesson, solo, onClose }) => {
                   'Сабаққа 24 сағаттан аз қалды. Академия ережесі бойынша мұндай сабақ өткізілген болып саналады.',
                 )
               : t(
-                  'До урока больше 24 часов, его можно перенести. Устаза предложит другое время.',
-                  'Сабаққа 24 сағаттан көп уақыт бар, оны ауыстыруға болады. Ұстаз басқа уақыт ұсынады.',
+                  'До урока больше 24 часов, его можно перенести. Предложите время, которое вам подходит.',
+                  'Сабаққа 24 сағаттан көп уақыт бар, оны ауыстыруға болады. Өзіңізге ыңғайлы уақытты ұсыныңыз.',
                 )
           }
         </p>`
         }
+        ${solo && html`<${Wishes} form=${form} first=${first} />`}
         <${Area}
           form=${form}
           name="note"
-          label=${t('Когда вам удобно или что случилось', 'Қай уақыт ыңғайлы немесе не болды')}
+          rows=${2}
+          label=${t('Что случилось', 'Не болды')}
           optional=${true}
           maxlength="300"
         />
@@ -93,7 +147,7 @@ const NextLesson = ({ s }) => {
   const cancelled =
     off &&
     html`<p class="lesson-meta off">
-      <${Icon} name="close" />${t(`Урока не будет: ${dateFull(off.starts_at)}, ${time(off.starts_at)}`, `Сабақ болмайды: ${dateFull(off.starts_at)}, ${time(off.starts_at)}`)}
+      ${off.holiday ? html`<${Icon} name="sun" />${t('Каникулы', 'Демалыс')}` : html`<${Icon} name="close" />${t(`Урока не будет: ${dateFull(off.starts_at)}, ${time(off.starts_at)}`, `Сабақ болмайды: ${dateFull(off.starts_at)}, ${time(off.starts_at)}`)}`}
     </p>`;
   if (!l)
     return html`
@@ -134,6 +188,12 @@ const NextLesson = ({ s }) => {
         l.away
           ? html`<div class="lesson-topic">
             <span>${t('Вы предупредили, что не придёте', 'Келмейтініңізді ескерттіңіз')}</span>${l.away_note}
+            ${l.wishes.length > 0 && html`<p class="wish-list">${t('Вы предложили: ', 'Сіз ұсындыңыз: ')}${l.wishes.map((at) => `${dayName(at)}, ${time(at)}`).join('; ')}. ${t('Ждём ответа устазы.', 'Ұстаздың жауабын күтіңіз.')}</p>`}
+            ${l.refused && html`<p class="wish-list">${t('Устаза не сможет в предложенное время.', 'Ұстаз ұсынылған уақытта бос емес.')}</p>`}
+            ${
+              s.class.kind === 'solo' &&
+              html`<button type="button" class="link on-dark" onClick=${() => ask(true)}>${l.wishes.length ? t('Изменить просьбу', 'Өтінішті өзгерту') : t('Предложить другое время', 'Басқа уақыт ұсыну')}</button>`
+            }
             <${Action}
               class="link on-dark"
               run=${() => change('PUT', `/lessons/${l.id}/away`, { away: false }, { done: t('Устаза ждёт вас на уроке.', 'Ұстаз сізді сабақта күтеді.') })}
@@ -177,6 +237,7 @@ export const Today = () => {
     <${Head} eyebrow=${cap(dateFull(clock()))} title=${t(`Ассаляму алейкум, ${s.me.name}`, `Ассаламу алейкум, ${s.me.name}`)} />
     <div class="cols">
       <div class="stack">
+        <${FreshNews} s=${s} />
         <${NextLesson} s=${s} />
         ${
           fresh.length > 0 &&
@@ -197,6 +258,7 @@ export const Today = () => {
         </section>
       </div>
       <div class="stack">
+        <${ReadingToday} s=${s} />
         ${
           last > 0 &&
           html`<article class="card glass">
@@ -210,6 +272,7 @@ export const Today = () => {
           <${Meter} value=${percent} label=${t(`Паспорт чтения: ${percent}%`, `Оқу паспорты: ${percent}%`)} />
           <span class="link">${t('Что уже освоено', 'Не меңгерілді')}<${Icon} name="arrow" /></span>
         </a>
+        <${ReadNews} s=${s} />
       </div>
     </div>
   `;
@@ -256,7 +319,9 @@ export const Homework = ({ id }) => {
     <${Head}
       title=${t('Домашние задания', 'Үй тапсырмалары')}
       lead=${t('Откройте задание, отметьте шаги и запишите чтение. Устаза разберёт его.', 'Тапсырманы ашып, қадамдарды белгілеп, оқуыңызды жазыңыз. Ұстаз оны талдайды.')}
-    />
+    >
+      <a class="btn glassy phone-only" href="#/materials"><${Icon} name="folder" /><span>${t('Файлы', 'Файлдар')}</span></a>
+    <//>
     ${
       s.assignments.length === 0 &&
       html`<${Empty} icon="task">${t('Заданий пока нет. Первое появится после урока.', 'Әзірге тапсырма жоқ. Алғашқысы сабақтан кейін шығады.')}<//>`
@@ -506,7 +571,7 @@ const Task = ({ a, s }) => {
 };
 
 /* ───── practice: the 3D mouth and throat of the full site ───── */
-export const Practice = () => {
+const Model = ({ point }) => {
   const box = useRef();
   const [failed, fail] = useState(false);
   const lang = getLang();
@@ -515,24 +580,48 @@ export const Practice = () => {
     import('../../site/js/features/makhraj-viewer.js').then(
       ({ makhrajViewerHtml, mountMakhrajViewer }) => {
         if (stop.signal.aborted) return;
-        box.current.innerHTML = makhrajViewerHtml();
-        mountMakhrajViewer(box.current, stop.signal);
+        box.current.innerHTML = makhrajViewerHtml({ initialPoint: point });
+        mountMakhrajViewer(box.current, stop.signal, { initialPoint: point });
       },
       () => fail(true),
     );
     return () => stop.abort();
-  }, [lang]);
+  }, [lang, point]);
   return html`
-    <${Head}
-      title=${t('Откуда выходит каждая буква', 'Әр әріп қайдан шығады')}
-      lead=${t('Выберите букву и посмотрите её место. Модель можно вращать и приближать.', 'Әріпті таңдап, орнын қараңыз. Модельді айналдыруға және жақындатуға болады.')}
-    />
     ${
       failed
         ? html`<${Empty} icon="cube">${t('Модель не загрузилась. Проверьте интернет и обновите страницу.', 'Модель жүктелмеді. Интернетті тексеріп, бетті жаңартыңыз.')}<//>`
         : html`<h2 class="sr">${t('Модель рта и горла', 'Ауыз бен көмей моделі')}</h2>
           <div class="card glass viewer" ref=${box}></div>`
     }
+  `;
+};
+
+/* id: 'trainer', or a letter to show in the model */
+export const Practice = ({ id }) => {
+  const trainer = id === 'trainer';
+  return html`
+    <${Head}
+      title=${trainer ? t('Тренажёр букв', 'Әріп жаттықтырғышы') : t('Откуда выходит каждая буква', 'Әр әріп қайдан шығады')}
+      lead=${
+        trainer
+          ? t('Две минуты в день, и буквы больше не путаются.', 'Күніне екі минут, сонда әріптер шатаспайды.')
+          : t(
+              'Выберите букву и посмотрите её место. Модель можно вращать и приближать.',
+              'Әріпті таңдап, орнын қараңыз. Модельді айналдыруға және жақындатуға болады.',
+            )
+      }
+    />
+    <${Seg}
+      label=${t('Что показать', 'Нені көрсету')}
+      value=${trainer}
+      onChange=${(v) => (location.hash = v ? '#/practice/trainer' : '#/practice')}
+      options=${[
+        [false, t('3D-модель', '3D модель')],
+        [true, t('Тренажёр', 'Жаттықтырғыш')],
+      ]}
+    />
+    ${trainer ? html`<${Trainer} />` : html`<${Model} point=${letter(id)?.point ?? 0} />`}
   `;
 };
 
@@ -586,7 +675,9 @@ export const Progress = () => {
     <${Head}
       title=${t('Паспорт чтения', 'Оқу паспорты')}
       lead=${t('Устаза отмечает здесь каждую тему, когда она получается в чтении.', 'Тақырып оқуда шыға бастағанда, ұстаз оны осында белгілейді.')}
-    />
+    >
+      <a class="btn glassy" href="#/summary"><${Icon} name="print" /><span>${t('Отчёт', 'Есеп')}</span></a>
+    <//>
     <div class="stats">
       <div class="card glass stat"><b class="big">${percent}<small>%</small></b><span>${t('паспорт', 'паспорт')}</span></div>
       <div class="card glass stat"><b class="big">${held}</b><span>${plural(held, 'урок', 'урока', 'уроков', 'сабақ')} ${t('за два месяца', 'екі айда')}</span></div>
@@ -595,11 +686,14 @@ export const Progress = () => {
     </div>
     <div class="cols">
       <article class="card glass"><${Meter} value=${percent} label=${t(`Паспорт чтения: ${percent}%`, `Оқу паспорты: ${percent}%`)} /><${Passport} passport=${s.passport} /></article>
+      <div class="stack">
+      ${s.certificates.length > 0 && html`<section class="card glass" aria-labelledby="cert-h"><h2 class="h3" id="cert-h">${t('Сертификаты', 'Сертификаттар')}</h2><${Certificates} list=${s.certificates} /></section>`}
       <article class="card glass">
         <h2 class="h3">${t('Уроки', 'Сабақтар')}</h2>
         ${s.class.slots.length > 0 && html`<p class="hint">${t('Расписание: ', 'Кесте: ')}${slotsText(s.class.slots)}</p>`}
         <${LessonHistory} lessons=${s.lessons} />
       </article>
+      </div>
     </div>
   `;
 };

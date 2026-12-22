@@ -109,7 +109,7 @@ describe('teacher tools', { concurrency: 3, timeout: 60000 }, () => {
 
     await her.button('Не смогу прийти').click();
     await her.getByText('До урока меньше 24 часов').waitFor();
-    await her.dialog.getByLabel(/^Когда вам удобно/).fill('Поездка, можно в субботу');
+    await her.dialog.getByLabel(/^Что случилось/).fill('Поездка, можно в субботу');
     await her.button('Предупредить устазу').click();
     await her.getByText('Вы предупредили, что не придёте').waitFor();
     await page.look();

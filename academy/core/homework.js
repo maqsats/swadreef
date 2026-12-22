@@ -5,6 +5,7 @@
  * A task without a recording goes straight to done when the student finishes it.
  */
 import { date, dateOf, Fail, idOf, ids, int, link, list, newId, oneOf, sniff, text } from './lib.js';
+import { activeToday } from './reading.js';
 
 /* What the teacher can mark in a recording. Wordings are in src/text.js. */
 export const MARKS = ['madd', 'ghunna', 'qalqala', 'letters', 'stops'];
@@ -195,6 +196,7 @@ export const routes = [
             ctx.now,
           );
         ctx.db.run("UPDATE assignments SET status = 'sent' WHERE id = ?", id);
+        activeToday(ctx, ctx.user.id);
       });
       return {};
     },
@@ -205,7 +207,10 @@ export const routes = [
     (ctx, { id }) => {
       const a = myAssignment(ctx, id);
       if (a.audio) throw new Fail(409, 'recording_needed');
-      ctx.db.run("UPDATE assignments SET status = 'done' WHERE id = ?", id);
+      ctx.db.tx(() => {
+        ctx.db.run("UPDATE assignments SET status = 'done' WHERE id = ?", id);
+        activeToday(ctx, ctx.user.id);
+      });
       return {};
     },
     { role: 'student' },

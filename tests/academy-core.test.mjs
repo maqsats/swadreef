@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createCore } from '../academy/core/index.js';
 import { dateOf, DAY, HOUR, login, MINUTE, occurrences, phoneDigits, sniff } from '../academy/core/lib.js';
+import { AYAHS } from '../academy/core/quran.js';
 import { DEMO_PASSWORD, seed } from '../academy/core/seed.js';
 import { openDatabase, passwords } from '../academy/server/adapters.mjs';
 
@@ -43,7 +44,7 @@ const academy = async () => {
     const call = async (line, body, extra) => {
       const out = await raw(line, body, extra);
       assert.equal(out.status, 200, `${line}: ${JSON.stringify(out.json)}`);
-      return out.json;
+      return JSON.parse(JSON.stringify(out.json)); // as it arrives over the network
     };
     const refuse = async (status, code, line, body, extra) => {
       const out = await raw(line, body, extra);
@@ -700,4 +701,318 @@ test('the demo academy is complete, in both languages', async () => {
       else assert.ok(json.assignments.length === 4 && json.balance.left > 0 && json.lessons.some((l) => l.starts_at > START));
     }
   }
+});
+
+/* ───── between lessons ───── */
+
+test('the diary: minutes, a goal, and a streak that lasts until a whole day is missed', async () => {
+  const { head, student, clock } = await academy();
+  const s = await student(head, '77010000002');
+  const reading = async () => (await s.call('GET /state')).reading;
+  assert.deepEqual(await reading(), { goal: 15, streak: 0, best: 0, total: 0, days: [] });
+  await s.call('PUT /goal', { minutes: 20 });
+  await s.call('PUT /reading/2026-01-05', { minutes: 10, note: ' Al-Fatiha ' });
+  await s.call('PUT /reading/2026-01-04', { minutes: 5 });
+  assert.deepEqual(await reading(), {
+    goal: 20,
+    streak: 2,
+    best: 2,
+    total: 15,
+    days: [
+      { day: '2026-01-04', minutes: 5, active: false, note: '' },
+      { day: '2026-01-05', minutes: 10, active: false, note: 'Al-Fatiha' },
+    ],
+  });
+  clock.now += DAY;
+  assert.equal((await reading()).streak, 2, 'today is not over yet');
+  clock.now += DAY;
+  assert.deepEqual([(await reading()).streak, (await reading()).best], [0, 2]);
+  await s.call('PUT /reading/2026-01-06', { minutes: 1 });
+  assert.equal((await reading()).streak, 3, 'yesterday can still be written down');
+  await s.call('PUT /reading/2026-01-06', { minutes: 0 });
+  assert.equal((await reading()).days.length, 2, 'an empty day leaves nothing behind');
+  for (const [d, code] of [['2026-01-08', 'day_closed'], ['2025-12-31', 'day_closed'], ['yesterday', 'day_closed'], ['2026-01-5', 'day_closed']]) await s.refuse(409, code, 'PUT /reading/' + d, { minutes: 5 }); // prettier-ignore
+  await s.refuse(400, 'invalid', 'PUT /reading/2026-01-07', { minutes: 721 });
+  await s.refuse(400, 'invalid', 'PUT /goal', { minutes: 0 });
+  await head.refuse(403, 'forbidden', 'PUT /reading/2026-01-07', { minutes: 5 });
+  assert.equal((await head.call('GET /students/' + s.id)).reading.total, 15, 'the teacher sees it');
+});
+
+test('a recording and a finished task count as a day of reading', async () => {
+  const { head, student, clock } = await academy();
+  const s = await student(head, '77010000002');
+  const give = (audio) => head.call('POST /homework', { title: 'Task', steps: [], audio, due: '2026-01-20', student_ids: [s.id], material_ids: [] }); // prettier-ignore
+  await give(true);
+  await give(false);
+  const { assignments } = await s.call('GET /state');
+  const { id } = await s.upload(WEBM);
+  await s.call(`POST /assignments/${assignments.find((a) => a.audio).id}/submit`, { file_id: id, seconds: 20 });
+  assert.deepEqual((await s.call('GET /state')).reading.days, [{ day: '2026-01-05', minutes: 0, active: true, note: '' }]);
+  clock.now += DAY;
+  await s.call(`POST /assignments/${assignments.find((a) => !a.audio).id}/complete`);
+  assert.equal((await s.call('GET /state')).reading.streak, 2);
+  await s.call('PUT /reading/2026-01-06', { minutes: 0 });
+  assert.equal((await s.call('GET /state')).reading.streak, 2, 'taking the minutes back does not take the recording back');
+});
+
+test('surahs by heart: repeated at growing pauses, accepted by the teacher', async () => {
+  const { head, student, clock } = await academy();
+  const s = await student(head, '77010000002');
+  assert.deepEqual([AYAHS.length, AYAHS.reduce((a, b) => a + b, 0)], [114, 6236]);
+  const one = async () => (await s.call('GET /state')).surahs[0];
+  await s.call('PUT /surahs/112', { ayahs: 2 });
+  assert.deepEqual(await one(), { surah: 112, ayahs: 2, heard: 0, next_on: '2026-01-06' });
+  const next = [];
+  for (let i = 0; i < 7; i++) {
+    await s.call('POST /surahs/112/repeat', { well: true });
+    next.push((Date.parse((await one()).next_on) - Date.parse(dateOf(clock.now))) / DAY);
+  }
+  assert.deepEqual(next, [1, 3, 7, 14, 30, 60, 60]);
+  await s.call('POST /surahs/112/repeat', { well: false });
+  assert.equal((await one()).next_on, '2026-01-06', 'mistakes: again tomorrow');
+  assert.equal((await s.call('GET /state')).reading.streak, 1);
+
+  await head.call(`PUT /students/${s.id}/surahs/112`, { ayahs: 2, heard: 2 });
+  await s.call('PUT /surahs/112', { ayahs: 4 });
+  assert.deepEqual([(await one()).ayahs, (await one()).heard], [4, 2], 'the new ayahs have not been heard yet');
+  await s.call('PUT /surahs/112', { ayahs: 1 });
+  assert.equal((await one()).heard, 1);
+  await s.call('PUT /surahs/112', { ayahs: 0 });
+  assert.equal(await one(), undefined);
+  await s.refuse(400, 'invalid', 'PUT /surahs/112', { ayahs: 5 });
+  await head.refuse(400, 'invalid', `PUT /students/${s.id}/surahs/112`, { ayahs: 2, heard: 3 });
+  for (const n of ['0', '115', 'x', '1e1']) await s.refuse(404, 'not_found', 'PUT /surahs/' + n, { ayahs: 1 });
+  await s.refuse(404, 'not_found', 'POST /surahs/3/repeat', { well: true });
+  await head.refuse(404, 'not_found', 'PUT /students/nobody/surahs/1', { ayahs: 1 });
+});
+
+test('the letter trainer remembers how well each letter is known', async () => {
+  const { head, student } = await academy();
+  const s = await student(head, '77010000002');
+  const letters = async () => (await s.call('GET /state')).letters;
+  await s.call('POST /trainer', { answers: { ba: true, hah: false, nonsense: true, ta: 'yes' } });
+  assert.deepEqual(await letters(), { ba: 1, hah: 0 });
+  for (let i = 0; i < 4; i++) await s.call('POST /trainer', { answers: { ba: true } });
+  assert.equal((await letters()).ba, 3);
+  await s.call('POST /trainer', { answers: { ba: false } });
+  assert.equal((await letters()).ba, 2);
+  await s.refuse(400, 'invalid', 'POST /trainer', { answers: [1] });
+  assert.deepEqual((await head.call('GET /students/' + s.id)).letters, { ba: 2, hah: 0 });
+});
+
+/* ───── moving a lesson, announcements ───── */
+
+test('a student asks for another time: one press accepts it, or none suits', async () => {
+  const { head, student, clock } = await academy();
+  const s = await student(head, '77010000002');
+  const [a] = (await head.call('GET /state')).lessons;
+  const at = a.starts_at + DAY;
+  const mine = async () => byId((await s.call('GET /state')).lessons, a.id);
+  await s.call(`PUT /lessons/${a.id}/away`, { note: 'exam', wishes: [at + HOUR, at, at] });
+  let [p] = byId((await head.call('GET /state')).lessons, a.id).people;
+  assert.deepEqual([p.wishes, p.refused], [[at, at + HOUR], false]);
+  await head.call(`POST /lessons/${a.id}/refuse`);
+  assert.deepEqual([(await mine()).away, (await mine()).wishes, (await mine()).refused], [true, [], true]);
+  await s.call(`PUT /lessons/${a.id}/away`, { wishes: [at + 2 * HOUR] });
+  assert.equal((await mine()).refused, false, 'a new question waits for a new answer');
+  await head.call(`PATCH /lessons/${a.id}`, { starts_at: at + 2 * HOUR });
+  const l = await mine();
+  assert.deepEqual([l.starts_at, l.moved, l.away, l.wishes], [at + 2 * HOUR, true, false, []]);
+
+  const [, b] = (await head.call('GET /state')).lessons;
+  for (const wishes of [[clock.now], [clock.now + 40 * DAY], [b.starts_at], [1, 2, 3, 4], ['x'], 'x'])
+    await s.refuse(400, 'invalid', `PUT /lessons/${b.id}/away`, { wishes });
+  await s.refuse(403, 'forbidden', `POST /lessons/${b.id}/refuse`);
+
+  const { id: group } = await head.call('POST /groups', { title: 'Weekend', slots: [[6, '15:00']] });
+  const g = await student(head, '77010000003', { group_id: group });
+  const [gl] = (await g.call('GET /state')).lessons;
+  await g.refuse(400, 'invalid', `PUT /lessons/${gl.id}/away`, { wishes: [gl.starts_at + DAY] });
+  await g.call(`PUT /lessons/${gl.id}/away`, { note: 'ill' });
+});
+
+test('announcements reach the right students until their day, and the teacher sees who has read them', async () => {
+  const { head, student, clock, join } = await academy();
+  const { id: group } = await head.call('POST /groups', { title: 'Weekend', slots: [[6, '15:00']] });
+  const a = await student(head, '77010000002');
+  const b = await student(head, '77010000003', { group_id: group });
+  const texts = async (who) => (await who.call('GET /state')).news.map((n) => n.text);
+  const { id } = await head.call('POST /news', { text: ' For all ', until: '2026-01-06' });
+  await head.call('POST /news', { text: 'For the group', class_id: group, until: '2026-01-07' });
+  assert.deepEqual([await texts(a), (await texts(b)).sort()], [['For all'], ['For all', 'For the group']]);
+  await b.call(`POST /news/${id}/seen`);
+  await b.call(`POST /news/${id}/seen`);
+  assert.deepEqual(byId((await head.call('GET /state')).news, id).seen, [b.id]);
+  assert.ok(!JSON.stringify(await a.call('GET /state')).includes(b.id), 'a student does not see who has read it');
+  clock.now += 2 * DAY;
+  assert.deepEqual([await texts(a), await texts(b)], [[], ['For the group']]);
+  await a.refuse(404, 'not_found', `POST /news/${id}/seen`);
+
+  await head.refuse(400, 'invalid', 'POST /news', { text: ' ', until: '2026-01-09' });
+  await head.refuse(400, 'due_past', 'POST /news', { text: 'x', until: '2026-01-06' });
+  await head.refuse(400, 'invalid', 'POST /news', { text: 'x', until: '2026-01-09', class_id: 'other' });
+  const other = await join((await head.call('POST /teachers', { name: 'Mary' })).token, '77010000009', 'Mary Shelley');
+  const [n] = (await head.call('GET /state')).news;
+  await other.refuse(404, 'not_found', `DELETE /news/${n.id}`);
+  await head.call(`DELETE /news/${n.id}`);
+  assert.deepEqual(await texts(b), []);
+});
+
+/* ───── calendar, report, certificates ───── */
+
+test('lessons go to a calendar: as a file, and at a secret address that can be changed', async () => {
+  const { head, student, browser } = await academy();
+  const s = await student(head, '77010000002', { name: 'Grace, Hopper; PhD', meet_url: 'https://meet.example.com/' + 'x'.repeat(80) });
+  const [a, b] = (await head.call('GET /state')).lessons;
+  await head.call(`PATCH /lessons/${a.id}`, { topic: 'ghunna\nand more', status: 'cancelled' });
+  const unfold = (ics) => ics.replace(/\r\n /g, '').split('\r\n');
+  const { ics } = await head.call('GET /calendar', undefined, { query: { lang: 'kk' } });
+  assert.ok(
+    ics.split('\r\n').every((line) => Buffer.byteLength(line) <= 75),
+    'no line is longer than 75 bytes',
+  );
+  const lines = unfold(ics);
+  assert.equal(lines.filter((x) => x === 'BEGIN:VEVENT').length, 10);
+  for (const line of [`UID:${a.id}@swadreef`, 'DTSTART:20260106T080000Z', 'DTEND:20260106T085000Z', 'SUMMARY:Оқу сабағы: Grace\\, Hopper\\; PhD', 'DESCRIPTION:Тақырып: ghunna\\nand more', 'STATUS:CANCELLED', 'TRIGGER:-PT30M', 'URL:https://meet.example.com/' + 'x'.repeat(80)]) assert.ok(lines.includes(line), line); // prettier-ignore
+  assert.ok(
+    !unfold((await s.call('GET /calendar')).ics)
+      .join()
+      .includes('Grace'),
+    'her own calendar does not repeat her name',
+  );
+
+  assert.equal((await s.call('GET /state')).me.calendar, null);
+  const { token } = await s.call('POST /calendar');
+  assert.equal((await s.call('GET /state')).me.calendar, token);
+  const stranger = browser();
+  const out = await stranger.raw('GET /calendar/' + token);
+  assert.equal(out.file.type, 'text/calendar; charset=utf-8');
+  assert.ok(new TextDecoder().decode(out.bytes).includes(`UID:${b.id}@swadreef`));
+  await s.call('POST /calendar');
+  await stranger.refuse(404, 'not_found', 'GET /calendar/' + token);
+  const { calendar } = (await s.call('GET /state')).me;
+  await head.call(`POST /students/${s.id}/archive`);
+  await stranger.refuse(404, 'not_found', 'GET /calendar/' + calendar);
+  await head.call(`POST /students/${s.id}/restore`);
+  await stranger.refuse(404, 'not_found', 'GET /calendar/null');
+  await stranger.refuse(401, 'signed_out', 'GET /calendar');
+});
+
+test('the month: lessons, attendance and payments, for one teacher or the whole academy', async () => {
+  const { head, student, clock, join } = await academy();
+  const s = await student(head, '77010000002', { package: { lessons: 8, amount: 80000, paid_on: '2026-01-31' } });
+  const [a, b] = (await head.call('GET /state')).lessons;
+  clock.now = b.starts_at + HOUR;
+  await head.call(`POST /lessons/${a.id}/finish`, { people: [{ id: s.id, status: 'here' }] });
+  await head.call(`POST /lessons/${b.id}/finish`, { people: [{ id: s.id, status: 'missed' }] });
+  const other = await join((await head.call('POST /teachers', { name: 'Mary' })).token, '77010000009', 'Mary Shelley');
+  const o = await student(other, '77010000003', { package: { lessons: 4, amount: 30000, paid_on: '2026-01-07' } });
+  const report = (who, query) => who.call('GET /report', undefined, { query });
+  const mine = await report(head, { month: '2026-01' });
+  assert.deepEqual(mine.students, [{ id: s.id, name: 'Grace Hopper', teacher: 'Ada Lovelace', archived: false, here: 1, missed: 1, excused: 0, recordings: 0, reviewed: 0, paid_lessons: 8, paid: 80000, left: 6 }]); // prettier-ignore
+  assert.deepEqual(mine.months.at(-1), { month: '2026-01', lessons: 2, income: 80000 });
+  assert.deepEqual(mine.months.map((m) => m.month), ['2025-08', '2025-09', '2025-10', '2025-11', '2025-12', '2026-01']); // prettier-ignore
+  const all = await report(head, { month: '2026-01', teacher: 'all' });
+  assert.deepEqual([all.students.length, all.months.at(-1).income], [2, 110000]);
+  assert.equal((await report(head, { teacher: (await other.call('GET /state')).me.id })).students[0].id, o.id);
+  await other.refuse(403, 'forbidden', 'GET /report', undefined, { query: { teacher: 'all' } });
+  await other.refuse(403, 'forbidden', 'GET /report', undefined, { query: { teacher: 'head' } });
+  await s.refuse(403, 'forbidden', 'GET /report');
+  for (const month of ['2026-02', '2026-13', 'x']) await head.refuse(400, 'invalid', 'GET /report', undefined, { query: { month } });
+
+  /* the last evening of a month in Astana is still that month, though in London too it is another day soon */
+  clock.now = Date.UTC(2026, 0, 31, 18, 30);
+  const { id } = await head.call('POST /lessons', { class_id: (await head.call('GET /state')).classes[0].id, starts_at: clock.now });
+  await head.call(`POST /lessons/${id}/finish`, { people: [{ id: s.id, status: 'here' }] });
+  assert.equal((await report(head, {})).months.at(-1).lessons, 3);
+  clock.now += HOUR;
+  assert.deepEqual((await report(head, {})).months.slice(-2).map((m) => [m.month, m.lessons]), [['2026-01', 3], ['2026-02', 0]]); // prettier-ignore
+});
+
+test('a certificate is given by her teacher and opened only by the two of them', async () => {
+  const { head, student, join } = await academy();
+  const s = await student(head, '77010000002');
+  const other = await student(head, '77010000003', { name: 'Mary Shelley' });
+  const { id } = await head.call(`POST /students/${s.id}/certificates`, { title: 'Letters', note: 'Well done', issued_on: '2026-01-05' });
+  assert.deepEqual((await s.call('GET /state')).certificates, [{ id, title: 'Letters', issued_on: '2026-01-05' }]);
+  const whole = {
+    id,
+    title: 'Letters',
+    note: 'Well done',
+    issued_on: '2026-01-05',
+    student_id: s.id,
+    student: 'Grace Hopper',
+    teacher: 'Ada Lovelace',
+  };
+  assert.deepEqual(await s.call('GET /certificates/' + id), whole);
+  assert.deepEqual(await head.call('GET /certificates/' + id), whole);
+  await other.refuse(404, 'not_found', 'GET /certificates/' + id);
+  await s.refuse(403, 'forbidden', 'DELETE /certificates/' + id);
+  await head.refuse(400, 'invalid', `POST /students/${s.id}/certificates`, { title: ' ', issued_on: '2026-01-05' });
+  await head.refuse(400, 'invalid', `POST /students/${s.id}/certificates`, { title: 'x', issued_on: '2026-01-06' });
+  const second = await join((await head.call('POST /teachers', { name: 'B' })).token, '77010000009', 'Emily Dickinson');
+  await second.refuse(404, 'not_found', `POST /students/${s.id}/certificates`, { title: 'x', issued_on: '2026-01-05' });
+  await head.call('DELETE /certificates/' + id);
+  assert.deepEqual((await head.call('GET /students/' + s.id)).certificates, []);
+});
+
+test('a break cancels the lessons of its days, also those made later, and gives them back', async () => {
+  const { head, student, clock } = await academy();
+  const s = await student(head, '+7 701 000 00 02'); // Tuesdays and Thursdays at 13:00
+  const status = async (day) => (await s.call('GET /state')).lessons.find((l) => dateOf(l.starts_at) === day)?.status;
+  await head.refuse(400, 'due_past', 'POST /breaks', { first: '2026-01-04', last: '2026-01-10' });
+  await head.refuse(400, 'invalid', 'POST /breaks', { first: '2026-01-10', last: '2026-01-09' });
+  await head.refuse(400, 'invalid', 'POST /breaks', { first: '2026-01-10', last: '2026-06-09' });
+  await s.refuse(403, 'forbidden', 'POST /breaks', { first: '2026-01-10', last: '2026-01-11' });
+
+  /* one lesson is moved out of the break beforehand: it stays */
+  const before = await head.call('GET /state');
+  const at = (state, day) => state.lessons.find((l) => dateOf(l.starts_at) === day);
+  await head.call(`PATCH /lessons/${at(before, '2026-01-08').id}`, { starts_at: START + 9 * DAY });
+  const b = await head.call('POST /breaks', { first: '2026-01-06', last: '2026-01-13', text: 'We rest' });
+  assert.equal(b.cancelled, 2, 'the 6th and the 13th');
+  await head.refuse(409, 'break_exists', 'POST /breaks', { first: '2026-01-13', last: '2026-01-20' });
+  assert.equal(await status('2026-01-06'), 'cancelled');
+  assert.equal(await status('2026-01-14'), 'planned');
+  assert.deepEqual((await s.call('GET /state')).news.map((n) => n.text), ['We rest']); // prettier-ignore
+  assert.equal((await s.call('GET /state')).balance.used, 0);
+
+  /* a new time during the break makes no lessons inside it */
+  await head.call(`PATCH /students/${s.id}`, { slots: [[3, '10:00']] });
+  assert.equal(await status('2026-01-07'), 'cancelled');
+  assert.equal(await status('2026-01-14'), 'planned');
+  assert.equal((await head.call('GET /state')).lessons.filter((l) => l.holiday).length, 1);
+
+  /* one she holds all the same is no longer part of it */
+  await head.call(`PATCH /lessons/${at(await head.call('GET /state'), '2026-01-07').id}`, { status: 'planned' });
+  assert.equal(at(await head.call('GET /state'), '2026-01-07').holiday, false);
+  await head.call(`DELETE /breaks/${b.id}`);
+  const after = await s.call('GET /state');
+  assert.equal(after.news.length, 0);
+  assert.equal(at(after, '2026-01-07').status, 'planned');
+
+  /* far ahead: the lessons are made cancelled when their time comes */
+  const far = await head.call('POST /breaks', { first: '2026-03-01', last: '2026-03-31' });
+  assert.equal(far.cancelled, 0);
+  clock.now += 40 * DAY;
+  assert.equal(await status('2026-03-04'), 'cancelled');
+  assert.ok((await head.call(`DELETE /breaks/${far.id}`)).returned >= 2);
+  assert.equal(await status('2026-03-04'), 'planned');
+  await head.refuse(404, 'not_found', `DELETE /breaks/${far.id}`);
+});
+
+test('a database from before the diary is brought up to date, with the days of old recordings', async () => {
+  const db = openDatabase(':memory:');
+  const { MIGRATIONS } = await import('../academy/core/schema.js');
+  db.exec(MIGRATIONS[0]);
+  db.exec(`PRAGMA user_version = 1;
+    INSERT INTO users VALUES ('t', 'teacher', 1, 'Ada', '', NULL, NULL, 1, NULL), ('s', 'student', 0, 'Grace', '', NULL, NULL, 1, NULL);
+    INSERT INTO classes VALUES ('c', 't', 'solo', '', '', '[]', 1, NULL);
+    INSERT INTO students VALUES ('s', 't', 'c', 1, 'tajweed', '', '{}');
+    INSERT INTO homework VALUES ('h', 't', 'Task', '[]', 1, '[]', 1);
+    INSERT INTO assignments VALUES ('a', 'h', 's', '2026-01-05', 'sent', '[]', 1);
+    INSERT INTO files VALUES ('f', 's', 'a', 'audio/webm', 1, 1);
+    INSERT INTO submissions VALUES ('x', 'a', 'f', 5, '', ${Date.UTC(2026, 0, 4, 20, 0)}, NULL, NULL, NULL, NULL)`);
+  createCore({ db, files: memoryFiles(), passwords: fast });
+  assert.deepEqual({ ...db.get('SELECT * FROM reading') }, { student_id: 's', day: '2026-01-05', minutes: 0, active: 1, note: '' });
 });

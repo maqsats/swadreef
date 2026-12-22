@@ -16,6 +16,7 @@ const PATHS = {
   cube: '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path d="M4 7.500l8 4.500 8-4.500M12 12v9"/>',
   chart: '<path d="M4 20h16M7 16v-4M12 16V6M17 16v-7"/>',
   folder: '<path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/>',
   calendar: '<rect x="4" y="5.500" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/>',
   people:
     '<circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.4-3.800 3-6 6.500-6s6.100 2.200 6.500 6M16 5.300a3.500 3.500 0 0 1 0 6.400M18 14.500c2 .8 3.200 2.700 3.500 5.500"/>',
@@ -43,6 +44,14 @@ const PATHS = {
   flag: '<path d="M6 21V4M6 5h11l-2.500 4L17 13H6"/>',
   clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
   wallet: '<rect x="3.500" y="6" width="17" height="13" rx="3"/><path d="M3.500 10h17M16 14.500h1"/>',
+  book: '<path d="M12 6.500C10 5 7.300 4.500 4 4.500v13c3.300 0 6 .5 8 2 2-1.500 4.700-2 8-2v-13c-3.300 0-6 .5-8 2zM12 6.500v13"/>',
+  flame:
+    '<path d="M12 3c.5 3-3.900 5.500-3.900 10.200A4.900 4.900 0 0 0 12.500 18c2.900 0 5-2.200 5-5 0-2-1-3.500-2-4.500-.3 1.500-1 2.300-2 2.500.5-3-.2-6-1.500-8z"/><path d="M7 21h10"/>',
+  news: '<path d="M4 10v4a1.500 1.500 0 0 0 1.500 1.500H8l8 4V4.500l-8 4H5.500A1.500 1.500 0 0 0 4 10zM8 15.500V20M19 9.500a3.500 3.500 0 0 1 0 5"/>',
+  award: '<circle cx="12" cy="9" r="5.500"/><path d="M8.500 13.500L7 21l5-2.500L17 21l-1.500-7.500M10 9l1.500 1.500L14.500 7.500"/>',
+  print:
+    '<path d="M7 9V3.500h10V9M7 17H5.500A1.500 1.500 0 0 1 4 15.500v-5A1.500 1.500 0 0 1 5.500 9h13a1.500 1.500 0 0 1 1.500 1.500v5a1.500 1.500 0 0 1-1.500 1.500H17M7 14h10v6.500H7z"/>',
+  download: '<path d="M12 4.500V16M7 11.500l5 5 5-5M4.500 20h15"/>',
   search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
   exit: '<path d="M14 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7M10.500 12H21M17 8l4 4-4 4"/>',
   eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -88,6 +97,19 @@ export const startOf = (day) => Date.parse(day + 'T00:00:00Z') - ASTANA;
 export const atTime = (day, time) => Date.parse(`${day}T${time}:00Z`) - ASTANA;
 export const time = (ms) => new Date(ms + ASTANA).toISOString().slice(11, 16);
 export const dateShort = (ms) => dayMonth(ms, MONTHS[getLang()]);
+/** With the year, for paper. */
+export const dateLong = (ms) => t(`${dateShort(ms)} ${dayOf(ms).slice(0, 4)} года`, `${dayOf(ms).slice(0, 4)} жылғы ${dateShort(ms)}`);
+const MONTH = {
+  ru: ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'],
+  kk: MONTHS.kk,
+};
+/** month: 'YYYY-MM' */
+export const monthName = (month, year = true) => {
+  const name = MONTH[getLang()][Number(month.slice(5)) - 1];
+  if (!year) return name;
+  return t(`${name} ${month.slice(0, 4)}`, `${month.slice(0, 4)} жылғы ${name}`);
+};
+export const monthShort = (month) => MONTH[getLang()][Number(month.slice(5)) - 1].slice(0, 3);
 const weekdayName = (ms) => weekdays()[weekdayOf(ms)].toLowerCase();
 export const dateFull = (ms) => `${weekdayName(ms)}, ${dateShort(ms)}`;
 /** Days from today to a moment: 0 today, 1 tomorrow, -1 yesterday. */
@@ -98,6 +120,13 @@ export const dayName = (ms) => {
   if (n === 1) return t('завтра', 'ертең');
   if (n === -1) return t('вчера', 'кеше');
   return n > 1 && n < 7 ? weekdayName(ms) : dateShort(ms);
+};
+/** The same inside a sentence: "the lesson is on Saturday". */
+export const onDay = (ms) => {
+  const n = daysTo(ms);
+  if (n < 2 || n > 6) return dayName(ms);
+  const at = ['в воскресенье', 'в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу'][weekdayOf(ms)];
+  return t(at, `${weekdayName(ms)} күні`);
 };
 export const dueText = (day) => {
   const n = daysTo(startOf(day));
@@ -122,6 +151,21 @@ export const plural = (n, one, few, many, kk) => {
 };
 export const cap = (s) => s && s[0].toUpperCase() + s.slice(1);
 export const money = (n) => new Intl.NumberFormat('ru-RU').format(n) + '\u00a0₸';
+/** 80 000 as "80 тыс.", for where the whole number does not fit. */
+export const compact = (n) => {
+  const short = (x) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(x);
+  if (n >= 1e6) return `${short(n / 1e6)}\u00a0млн`;
+  return n >= 1e4 ? `${short(n / 1e3)}\u00a0${t('тыс.', 'мың')}` : new Intl.NumberFormat('ru-RU').format(n);
+};
+/** Gives her a file made here. */
+export const download = (name, text, type) => {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+};
 export const phoneText = (d) =>
   /^7\d{10}$/.test(d) ? `+7 ${d.slice(1, 4)} ${d.slice(4, 7)} ${d.slice(7, 9)} ${d.slice(9)}`.replace(/ /g, '\u00a0') : d && '+' + d;
 export const whatsapp = (phone, message = '') => `https://wa.me/${phone}${message ? '?text=' + encodeURIComponent(message) : ''}`;

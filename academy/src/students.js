@@ -46,6 +46,7 @@ import { errorText, passportPercent, programs, slotsText, taskStatus } from './t
 import { LessonHistory, Passport, Recording } from './student.js';
 import { NewTask, RemoveTask } from './tasks.js';
 import { homeworkDue } from './lessons.js';
+import { AtHome, ByHeartOf, CertificatesOf, Write } from './care.js';
 import { ONLY_HERE } from './sign-in.js';
 
 const byId = (list, id) => list.find((x) => x.id === id);
@@ -320,7 +321,7 @@ const StudentPage = ({ s, x }) => {
         !x.archived &&
         html`
         <button type="button" class="btn" onClick=${() => show('task')}><${Icon} name="task" /><span>${t('Задать', 'Тапсырма беру')}</span></button>
-        ${x.phone && html`<${Out} class="btn glassy" href=${whatsapp(x.phone)}><${Icon} name="whatsapp" /><span>WhatsApp</span><//>`}
+        ${x.phone && html`<button type="button" class="btn glassy" onClick=${() => show('write')}><${Icon} name="whatsapp" /><span>WhatsApp</span></button>`}
         <button type="button" class="btn glassy" onClick=${() => show('edit')} disabled=${!detail}><${Icon} name="edit" /><span>${t('Изменить', 'Өзгерту')}</span></button>
       `
       }
@@ -373,6 +374,7 @@ const StudentPage = ({ s, x }) => {
           ${detail && !detail.assignments.length && html`<p class="hint">${t('Заданий ещё не было.', 'Әзірге тапсырма болмаған.')}</p>`}
           <div class="list">${detail?.assignments.map((a) => html`<${Given} key=${a.id} a=${a} onRemove=${() => show({ remove: a })} />`)}</div>
         </section>
+        ${detail && html`<${ByHeartOf} x=${x} d=${detail} />`}
       </div>
       <div class="stack">
         <section class="card glass" aria-labelledby="when-h">
@@ -428,6 +430,8 @@ const StudentPage = ({ s, x }) => {
           }
           ${!x.archived && html`<button type="button" class="link" onClick=${() => show('pay')}><${Icon} name="plus" /><span>${t('Записать оплату', 'Төлем жазу')}</span></button>`}
         </section>
+        ${detail && html`<${AtHome} d=${detail} />`}
+        ${detail && html`<${CertificatesOf} x=${x} d=${detail} />`}
         ${
           detail?.note &&
           html`<section class="card glass" aria-labelledby="note-h">
@@ -445,6 +449,7 @@ const StudentPage = ({ s, x }) => {
       </div>
     </div>
     ${dialog === 'task' && html`<${NewTask} students=${[x.id]} due=${homeworkDue(s, x.class_id)} onClose=${close} />`}
+    ${dialog === 'write' && html`<${Write} s=${s} x=${x} onClose=${close} />`}
     ${dialog === 'edit' && html`<${EditStudent} s=${s} x=${x} note=${detail?.note ?? ''} onClose=${close} />`}
     ${dialog === 'pay' && html`<${AddPackage} x=${x} solo=${solo} onClose=${close} />`}
     ${
@@ -608,6 +613,7 @@ export const Students = ({ id }) => {
   const archived = s.students.filter((x) => x.archived).length;
   return html`
     <${Head} title=${t('Ученицы', 'Шәкірттер')}>
+      <a class="btn glassy phone-only" href="#/report"><${Icon} name="chart" /><span>${t('Отчёт', 'Есеп')}</span></a>
       <a class="btn" href="#/students/new"><${Icon} name="plus" /><span>${t('Добавить', 'Қосу')}</span></a>
     <//>
     <${Seg}

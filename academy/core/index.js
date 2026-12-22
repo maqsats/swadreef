@@ -9,14 +9,19 @@
  * `session` is set when the cookie must change: { token, maxAge }, token null to clear it.
  */
 import * as auth from './auth.js';
+import * as breaks from './breaks.js';
+import * as calendar from './calendar.js';
 import * as homework from './homework.js';
 import * as lessons from './lessons.js';
+import * as news from './news.js';
 import * as people from './people.js';
+import * as reading from './reading.js';
+import * as report from './report.js';
 import * as state from './state.js';
 import { DAY, Fail, MINUTE } from './lib.js';
 import { migrate } from './schema.js';
 
-const ROUTES = [auth, people, lessons, homework, state]
+const ROUTES = [auth, people, lessons, breaks, homework, reading, news, calendar, report, state]
   .flatMap((m) => m.routes)
   .map(([line, run, rules = {}]) => {
     const [method, path] = line.split(' ');

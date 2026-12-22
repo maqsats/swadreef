@@ -3,13 +3,23 @@
  * A teacher sees only her own students; a student sees only herself.
  */
 import { DAY, dateOf, groupBy } from './lib.js';
-import { balance, generate } from './lessons.js';
+import { balance, classesOf } from './lessons.js';
 import { MATERIAL_VISIBLE } from './homework.js';
+import { breaksOf } from './breaks.js';
+import { newsFor, newsOf } from './news.js';
 import { ownStudent } from './people.js';
+import { readingOf, surahsOf } from './reading.js';
+import { certificatesOf } from './report.js';
 
-const PAST = 60 * DAY;
+const PAST = 62 * DAY; // this month and the whole of the one before
 const json = JSON.parse;
-const me = (ctx) => ({ id: ctx.user.id, name: ctx.user.name, login: ctx.user.login, admin: Boolean(ctx.user.admin) });
+const me = (ctx) => ({
+  id: ctx.user.id,
+  name: ctx.user.name,
+  login: ctx.user.login,
+  admin: Boolean(ctx.user.admin),
+  calendar: ctx.user.calendar,
+});
 
 const materialsOf = (rows) =>
   rows.map((m) => ({ id: m.id, title: m.title, url: m.url, file_id: m.file_id, type: m.type, size: m.size, created_at: m.created_at }));
@@ -54,7 +64,7 @@ const assignments = (ctx, studentId, since) => {
 const studentLessons = (ctx, studentId, classId, since) =>
   ctx.db
     .all(
-      `SELECT l.*, a.status AS mine, a.away_at, a.away_note FROM lessons l JOIN classes c ON c.id = l.class_id
+      `SELECT l.*, a.status AS mine, a.away_at, a.away_note, a.wishes, a.refused_at FROM lessons l JOIN classes c ON c.id = l.class_id
        LEFT JOIN attendance a ON a.lesson_id = l.id AND a.student_id = ?1
        WHERE ((l.class_id = ?2 AND l.status <> 'done' AND (c.kind = 'solo' OR l.starts_at >= ?4)) OR a.status IS NOT NULL) AND l.starts_at > ?3
        ORDER BY l.starts_at`,
@@ -68,18 +78,20 @@ const studentLessons = (ctx, studentId, classId, since) =>
       starts_at: l.starts_at,
       moved: l.starts_at !== l.planned_at && !l.extra,
       status: l.status,
+      holiday: l.break_id !== null,
       topic: l.topic,
       mine: l.mine,
       away: l.away_at !== null,
       away_at: l.away_at,
       away_note: l.away_note,
+      wishes: json(l.wishes ?? '[]'),
+      refused: l.refused_at !== null,
     }));
 
 const studentState = (ctx) => {
   const id = ctx.user.id;
   const s = ctx.db.get('SELECT * FROM students WHERE user_id = ?', id);
-  const c = ctx.db.get('SELECT * FROM classes WHERE id = ?', s.class_id);
-  generate(ctx, c);
+  const [c] = classesOf(ctx, ctx.user);
   return {
     role: 'student',
     now: ctx.now,
@@ -89,6 +101,11 @@ const studentState = (ctx) => {
     lessons: studentLessons(ctx, id, s.class_id, s.class_since),
     balance: balance(ctx, id),
     passport: json(s.passport),
+    letters: json(s.letters),
+    reading: readingOf(ctx, id),
+    surahs: surahsOf(ctx, id),
+    news: newsFor(ctx, id),
+    certificates: certificatesOf(ctx, id),
     assignments: assignments(ctx, id, ctx.now - 180 * DAY),
     materials: materialsOf(
       ctx.db.all(
@@ -102,8 +119,7 @@ const studentState = (ctx) => {
 
 const teacherState = (ctx) => {
   const id = ctx.user.id;
-  const classes = ctx.db.all('SELECT * FROM classes WHERE teacher_id = ? AND archived_at IS NULL ORDER BY title', id);
-  classes.forEach((c) => generate(ctx, c));
+  const classes = classesOf(ctx, ctx.user);
   const students = ctx.db.all(
     `SELECT u.id, u.name, u.phone, u.password IS NOT NULL AS joined, u.archived_at, s.class_id, s.class_since, s.program, s.passport,
             i.expires_at AS invited_until,
@@ -159,12 +175,15 @@ const teacherState = (ctx) => {
         starts_at: l.starts_at,
         planned_at: l.extra ? null : l.planned_at,
         status: l.status,
+        holiday: l.break_id !== null,
         topic: l.topic,
         people: (people.get(l.id) ?? []).map((a) => ({
           id: a.student_id,
           status: a.status,
           away_at: a.away_at,
           away_note: a.away_note,
+          wishes: json(a.wishes),
+          refused: a.refused_at !== null,
         })),
       })),
     queue: ctx.db
@@ -198,6 +217,8 @@ const teacherState = (ctx) => {
        WHERE h.teacher_id = ? AND a.status <> 'done' AND u.archived_at IS NULL ORDER BY a.due, a.created_at`,
       id,
     ),
+    news: newsOf(ctx),
+    breaks: breaksOf(ctx),
     /* earlier tasks, to give again without typing */
     recent: ctx.db
       .all(
@@ -246,6 +267,10 @@ export const routes = [
         login: s.login,
         assignments: assignments(ctx, id, 0),
         lessons: studentLessons(ctx, id, s.class_id, s.class_since),
+        reading: readingOf(ctx, id),
+        surahs: surahsOf(ctx, id),
+        letters: json(s.letters),
+        certificates: certificatesOf(ctx, id),
         packages: ctx.db.all(
           'SELECT id, lessons, amount, paid_on FROM packages WHERE student_id = ? ORDER BY paid_on DESC, created_at DESC',
           id,

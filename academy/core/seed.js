@@ -1,5 +1,5 @@
 /*
- * The demo academy: one teacher and six students, all invented, with a few weeks of lessons behind them.
+ * The demo academy: one teacher and six students, all invented, with three months of lessons behind them.
  * The recordings are a soft melody made here, not anybody's voice.
  */
 import { DAY, dateOf, HOUR, newId, occurrences } from './lib.js';
@@ -50,7 +50,7 @@ export const seed = async ({ db, files, passwords, now, lang = 'ru' }) => {
   };
 
   db.run(
-    "INSERT INTO users VALUES ('t1', 'teacher', 1, ?, ?, ?, ?, ?, NULL)",
+    "INSERT INTO users (id, role, admin, name, phone, login, password, created_at) VALUES ('t1', 'teacher', 1, ?, ?, ?, ?, ?)",
     t('Сафия', 'Сафия'),
     TEACHER,
     TEACHER,
@@ -58,7 +58,7 @@ export const seed = async ({ db, files, passwords, now, lang = 'ru' }) => {
     now - 90 * DAY,
   );
 
-  /* classes: weekly slots, then the lessons of the last three weeks as held. The last two hours are left to be marked */
+  /* classes: weekly slots, then the lessons of the last months as held. The last two hours are left to be marked */
   const until = now - 2 * HOUR;
   const klass = (id, kind, title, slots) =>
     db.run(
@@ -95,15 +95,23 @@ export const seed = async ({ db, files, passwords, now, lang = 'ru' }) => {
   const student = (id, name, phone, classId, program, passport, note = '', joined = true) => {
     const login = joined ? phone : null;
     db.run(
-      "INSERT INTO users VALUES (?, 'student', 0, ?, ?, ?, ?, ?, NULL)",
+      "INSERT INTO users (id, role, name, phone, login, password, created_at) VALUES (?, 'student', ?, ?, ?, ?, ?)",
       id,
       name,
       phone,
       login,
       joined ? password : null,
-      now - 60 * DAY,
+      now - 85 * DAY,
     );
-    db.run("INSERT INTO students VALUES (?, 't1', ?, ?, ?, ?, ?)", id, classId, now - 60 * DAY, program, note, JSON.stringify(passport));
+    db.run(
+      "INSERT INTO students (user_id, teacher_id, class_id, class_since, program, note, passport) VALUES (?, 't1', ?, ?, ?, ?, ?)",
+      id,
+      classId,
+      now - 85 * DAY,
+      program,
+      note,
+      JSON.stringify(passport),
+    );
   };
   student(
     's1',
@@ -127,16 +135,39 @@ export const seed = async ({ db, files, passwords, now, lang = 'ru' }) => {
     t('Сукун и соединение букв', 'Сукун және әріптерді қосу'),
   ];
   const held = { c1: ['s1'], c2: ['s2'], c3: ['s3', 's4'], c4: ['s5'] };
+  const before = {}; // lessons of the months before, paid and done
   for (const [classId, people] of Object.entries(held)) {
     const slots = JSON.parse(db.get('SELECT slots FROM classes WHERE id = ?', classId).slots);
-    occurrences(slots, now - 21 * DAY, until).forEach((time, i) => {
+    const times = occurrences(slots, now - 80 * DAY, until);
+    times.forEach((time, i) => {
       const id = newId();
-      db.run("INSERT INTO lessons VALUES (?, ?, ?, ?, 'done', ?, 0)", id, classId, time, time, topics[i % topics.length]);
-      for (const s of people) db.run("INSERT INTO attendance VALUES (?, ?, ?, NULL, '')", id, s, s === 's3' && i === 1 ? 'missed' : 'here');
+      db.run(
+        "INSERT INTO lessons (id, class_id, planned_at, starts_at, status, topic) VALUES (?, ?, ?, ?, 'done', ?)",
+        id,
+        classId,
+        time,
+        time,
+        topics[i % topics.length],
+      );
+      for (const s of people)
+        db.run(
+          'INSERT INTO attendance (lesson_id, student_id, status) VALUES (?, ?, ?)',
+          id,
+          s,
+          s === 's3' && i === times.length - 5 ? 'missed' : 'here',
+        );
+      if (time < now - 21 * DAY) for (const s of people) (before[s] ??= []).push(time);
     });
   }
   const pack = (s, lessons, amount, daysAgo) =>
     db.run('INSERT INTO packages VALUES (?, ?, ?, ?, ?, ?)', newId(), s, lessons, amount, dateOf(now - daysAgo * DAY), now - daysAgo * DAY);
+  for (const [s, times] of Object.entries(before)) {
+    const price = { s3: 3125, s4: 3125 }[s] ?? 10000;
+    for (let i = 0; i < times.length; i += 8) {
+      const lessons = Math.min(8, times.length - i);
+      pack(s, lessons, lessons * price, Math.round((now - times[i]) / DAY));
+    }
+  }
   pack('s1', 8, 80000, 21);
   pack('s2', 8, 80000, 21);
   pack('s2', 8, 80000, 2);
@@ -238,6 +269,62 @@ export const seed = async ({ db, files, passwords, now, lang = 'ru' }) => {
   await sent(give(syllables, 's3', 'sent', -1, [0, 1]), 's3', 16, 26);
   give(syllables, 's4', 'new', 1);
   give(fatiha, 's5', 'new', -1, [], 5);
+
+  /* between lessons: ten days in a row for one, now and then for another */
+  const day = (n) => dateOf(now + n * DAY);
+  const read = (s, ago, minutes, note = '') =>
+    db.run('INSERT INTO reading (student_id, day, minutes, note) VALUES (?, ?, ?, ?)', s, day(-ago), minutes, note);
+  const about = [
+    t('Аль-Фатиха, 5 раз', 'Фатиха, 5 рет'),
+    t('Конспект, страница 2', 'Конспект, 2-бет'),
+    '',
+    t('Аль-Мульк, медленно', 'Мүлік, баяу'),
+    '',
+  ];
+  [20, 15, 10, 25, 15, 20, 30, 15, 10, 15, 0, 20, 15, 0, 0, 10, 20, 15, 25, 0, 15, 20, 0, 15, 10, 30, 15].forEach(
+    (minutes, i) => minutes && read('s1', i + 1, minutes, about[i % about.length]),
+  );
+  [0, 10, 0, 0, 15, 20, 0, 0, 10].forEach((minutes, i) => minutes && read('s2', i + 1, minutes));
+  const knows = (s, surah, ayahs, heard, step, next) =>
+    db.run('INSERT INTO surahs VALUES (?, ?, ?, ?, ?, ?)', s, surah, ayahs, heard, step, day(next));
+  knows('s1', 1, 7, 7, 4, 12);
+  knows('s1', 112, 4, 4, 3, 0);
+  knows('s1', 113, 5, 5, 2, 3);
+  knows('s1', 114, 6, 0, 1, 0);
+  knows('s1', 67, 10, 5, 0, 1);
+  knows('s2', 1, 7, 7, 5, 30);
+  knows('s2', 36, 40, 40, 2, 2);
+  db.run('UPDATE students SET letters = ? WHERE user_id = ?', JSON.stringify({ alif: 3, ba: 3, ta: 3, tha: 1, jeem: 2, hah: 0, khah: 1, dal: 3, dhal: 0, ra: 3, ain: 0, ghain: 1, meem: 3, noon: 3 }), 's1'); // prettier-ignore
+
+  /* one lesson of the coming days she asks to move; everybody is told about the open lesson */
+  const c2 = db.get("SELECT * FROM classes WHERE id = 'c2'");
+  const [ask] = occurrences(JSON.parse(c2.slots), now + 30 * HOUR, now + 9 * DAY);
+  db.run('INSERT INTO lessons (id, class_id, planned_at, starts_at) VALUES (?, ?, ?, ?)', 'ask', 'c2', ask, ask);
+  db.run(
+    'INSERT INTO attendance (lesson_id, student_id, away_at, away_note, wishes) VALUES (?, ?, ?, ?, ?)',
+    'ask',
+    's2',
+    now - 3 * HOUR,
+    t('В этот день еду к родителям', 'Бұл күні ата-анама барамын'),
+    JSON.stringify([ask + DAY, ask + DAY + 7 * HOUR]),
+  );
+  db.run(
+    "INSERT INTO news (id, teacher_id, text, until, created_at) VALUES ('n1', 't1', ?, ?, ?)",
+    t(
+      'В последнюю субботу месяца открытый урок для всех: читаем вместе и разбираем остановки. Приходите с вопросами!',
+      'Айдың соңғы сенбісінде баршаға ашық сабақ: бірге оқып, тоқтау ережелерін талдаймыз. Сұрақтарыңызбен келіңіз!',
+    ),
+    day(7),
+    now - 20 * HOUR,
+  );
+  db.run("INSERT INTO news_seen VALUES ('n1', 's4', ?)", now - 10 * HOUR);
+  db.run(
+    "INSERT INTO certificates (id, student_id, teacher_id, title, note, issued_on, created_at) VALUES ('d1', 's1', 't1', ?, ?, ?, ?)",
+    t('Буквы и огласовки', 'Әріптер мен харакаттар'),
+    t('За уверенное чтение букв с огласовками и старание.', 'Әріптерді харакатпен сенімді оқығаны және ыждағаты үшін.'),
+    day(-12),
+    now - 12 * DAY,
+  );
 
   return { teacher: TEACHER, student: STUDENT };
 };

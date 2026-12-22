@@ -9,7 +9,7 @@ export const RULES = ['letters', 'vowels', 'madd', 'ghunna', 'qalqala', 'noon', 
 
 export const ownStudent = (ctx, id) => {
   const row = ctx.db.get(
-    `SELECT u.*, s.teacher_id, s.class_id, s.class_since, s.program, s.note, s.passport, c.kind FROM students s
+    `SELECT u.*, s.teacher_id, s.class_id, s.class_since, s.program, s.note, s.passport, s.letters, c.kind FROM students s
      JOIN users u ON u.id = s.user_id JOIN classes c ON c.id = s.class_id WHERE s.user_id = ? AND s.teacher_id = ?`,
     id,
     ctx.user.id,

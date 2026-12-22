@@ -29,20 +29,27 @@ import { ReviewPage, Tasks } from './tasks.js';
 import { Students } from './students.js';
 import { TeacherMaterials } from './materials.js';
 import { Profile } from './profile.js';
+import { Reading } from './reading.js';
+import { Certificate, Summary } from './papers.js';
+import { Report } from './report.js';
 
-/* Every screen: its icon and name in the navigation, what it shows, and an optional number that asks for attention */
+/* Every screen: its icon and name in the navigation, what it shows, and an optional number that asks for attention.
+   wide: in the navigation of a computer only; a phone has room for five, and gets there from another screen */
 const PAGES = {
   student: {
-    today: { icon: 'home', name: () => t('Сегодня', 'Бүгін'), view: student.Today },
+    today: { icon: 'home', name: () => t('Сегодня', 'Бүгін'), view: student.Today, count: (s) => student.studentBadges(s).today },
     homework: {
       icon: 'task',
       name: () => t('Задания', 'Тапсырма'),
       view: student.Homework,
       count: (s) => student.studentBadges(s).homework,
     },
+    reading: { icon: 'book', name: () => t('Чтение', 'Оқу'), view: Reading },
     practice: { icon: 'cube', name: () => t('Буквы', 'Әріптер'), view: student.Practice },
     progress: { icon: 'chart', name: () => t('Прогресс', 'Нәтиже'), view: student.Progress },
-    materials: { icon: 'folder', name: () => t('Файлы', 'Файлдар'), view: student.Materials },
+    materials: { icon: 'folder', name: () => t('Файлы', 'Файлдар'), view: student.Materials, wide: true },
+    certificate: { under: 'progress', name: () => t('Сертификат', 'Сертификат'), view: Certificate },
+    summary: { under: 'progress', name: () => t('Отчёт', 'Есеп'), view: Summary },
     profile: { view: Profile, name: () => t('Профиль', 'Профиль') },
   },
   teacher: {
@@ -51,6 +58,9 @@ const PAGES = {
     students: { icon: 'people', name: () => t('Ученицы', 'Шәкірттер'), view: Students },
     tasks: { icon: 'task', name: () => t('Задания', 'Тапсырма'), view: Tasks, count: (s) => s.queue.length },
     materials: { icon: 'folder', name: () => t('Файлы', 'Файлдар'), view: TeacherMaterials },
+    report: { icon: 'chart', name: () => t('Отчёт', 'Есеп'), view: Report, wide: true },
+    certificate: { under: 'students', name: () => t('Сертификат', 'Сертификат'), view: Certificate },
+    summary: { under: 'students', name: () => t('Отчёт', 'Есеп'), view: Summary },
     review: { under: 'tasks', name: () => t('Разбор', 'Талдау'), view: ReviewPage },
     profile: { view: Profile, name: () => t('Профиль', 'Профиль') },
   },
@@ -63,7 +73,7 @@ const Nav = ({ s, pages, current }) => html`
         .filter(([, p]) => p.icon)
         .map(([id, p]) => {
           const n = p.count?.(s) ?? 0;
-          return html`<li key=${id}>
+          return html`<li key=${id} class=${p.wide ? 'wide-only' : undefined}>
             <a href=${'#/' + id} aria-current=${current === id ? 'page' : undefined}>
               <span class="nav-ic"><${Icon} name=${p.icon} />${n > 0 && html`<span class="count"><span class="sr">${t('новых: ', 'жаңасы: ')}</span>${n}</span>`}</span>
               <span>${p.name()}</span>

@@ -124,6 +124,17 @@ What it does: the teacher adds a student and sends her a personal link; the stud
 does homework and records her reading; the teacher listens, marks moments, answers in text or voice. Plus the schedule,
 groups, attendance, paid lessons, the reading passport, files, and the 3D mouth viewer. Russian and Kazakh.
 
+| For the student                                                                          | For the teacher                                                                        |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Reading diary: a stopwatch, a daily goal, days in a row                                  | Sees how much each student reads at home                                               |
+| Surahs by heart: what to repeat today, with growing pauses                               | Hears a surah and accepts it, all of it or a part                                      |
+| Letter trainer: ten questions, difficult letters lead to the 3D model                    | Sees which letters each student still mixes up                                         |
+| "I cannot come" with up to three other times                                             | Accepts one of them with one press, the lesson moves                                   |
+| Announcements on the first page                                                          | Writes to everybody or to one group, sees who has read it                              |
+| Lessons in the phone's calendar: a file, or an address the calendar asks again by itself | The same, plus school breaks: every lesson between two dates is cancelled and returned |
+| Certificates and a month's progress on one sheet, to print or save as PDF                | Gives certificates; a monthly report with income, attendance and a table for Excel     |
+|                                                                                          | Ready WhatsApp texts: the lesson, homework, a finished package                         |
+
 ```
 academy/
   core/       the rules and the database: every request is answered here (runs in Node and, for the demo, in the browser)

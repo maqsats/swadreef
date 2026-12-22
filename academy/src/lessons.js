@@ -24,9 +24,10 @@ import {
   useTick,
   weekdayOf,
 } from './lib.js';
-import { Action, Dialog, Empty, Head, Input, Out, Seg, Select, Submit, useForm } from './ui.js';
+import { Action, Area, Dialog, Empty, Head, Input, Out, Seg, Select, Submit, useForm } from './ui.js';
 import { attendance, weekdaysShort } from './text.js';
 import { NewTask } from './tasks.js';
+import { News } from './news.js';
 
 const LESSON = 50 * MINUTE;
 export const active = (s) => s.students.filter((x) => !x.archived);
@@ -73,7 +74,7 @@ const Finish = ({ s, l, onClose, onDone }) => {
   });
   const names = attendance();
   return html`
-    <form class="form" onSubmit=${form.submit}>
+    <form class="form" onSubmit=${form.submit} novalidate>
       <fieldset class="field" data-field="people">
         <legend>${people.length > 1 ? t('Кто был на уроке', 'Сабақта кім болды') : t('Как прошёл урок', 'Сабақ қалай өтті')}</legend>
         ${people.map(
@@ -152,6 +153,35 @@ const When = ({ form, s, except }) => {
   `;
 };
 
+/** The student cannot come and asks for another time: one press moves the lesson. onDone: after an answer. */
+const Wishes = ({ s, l, onDone = () => {} }) => {
+  const p = l.people.find((x) => x.wishes.length);
+  const move = async (at) => {
+    const ok = await change(
+      'PATCH',
+      `/lessons/${l.id}`,
+      { starts_at: at },
+      { done: t(`Урок перенесён: ${dateShort(at)}, ${time(at)}`, `Сабақ ауыстырылды: ${dateShort(at)}, ${time(at)}`) },
+    );
+    if (ok) onDone();
+  };
+  return html`
+    <div class="wishes">
+      <div class="actions">
+        ${p.wishes.map((at) => {
+          const clash = s.lessons.find((x) => x.id !== l.id && x.status === 'planned' && Math.abs(x.starts_at - at) < LESSON);
+          const past = at < clock();
+          return html`<${Action} key=${at} class=${'btn sm' + (clash ? ' glassy' : '')} icon="check" disabled=${past} run=${() => move(at)}>
+            ${cap(dayName(at))}, ${time(at)}${past ? t(' (прошло)', ' (өтіп кетті)') : clash ? t(` (занято: ${lessonName(s, clash)})`, ` (бос емес: ${lessonName(s, clash)})`) : ''}
+          <//>`;
+        })}
+        <${Action} class="btn sm glassy" run=${async () => (await change('POST', `/lessons/${l.id}/refuse`, undefined, { done: t('Ученица увидит, что время не подошло.', 'Шәкірт уақыттың сай келмегенін көреді.') })) && onDone()}>${t('Не подходит', 'Сай келмейді')}<//>
+      </div>
+    </div>
+  `;
+};
+const asked = (l) => l.status === 'planned' && l.starts_at > clock() - DAY && l.people.some((p) => p.wishes.length);
+
 export const LessonDialog = ({ id, onClose, mode: first = 'look' }) => {
   const s = useApp();
   const [mode, setMode] = useState(first); // look | finish | move | task
@@ -212,7 +242,8 @@ export const LessonDialog = ({ id, onClose, mode: first = 'look' }) => {
               </li>`;
             })}
           </ul>
-          ${l.status === 'cancelled' && html`<p class="note">${t('Урок отменён.', 'Сабақ болмайды.')}</p>`}
+          ${l.status === 'cancelled' && html`<p class="note">${l.holiday ? t('В этот день каникулы.', 'Бұл күні демалыс.') : t('Урок отменён.', 'Сабақ болмайды.')}</p>`}
+          ${asked(l) && html`<div class="note"><p>${t('Просит перенести на другое время:', 'Басқа уақытқа ауыстыруды сұрайды:')}</p><${Wishes} s=${s} l=${l} onDone=${onClose} /></div>`}
           <div class="actions">
             ${
               l.status === 'planned' &&
@@ -341,6 +372,7 @@ export const Today = () => {
   const forgotten = s.lessons.filter((l) => l.status === 'planned' && daysTo(l.starts_at) < 0 && members(s, l).length);
   const next = s.lessons.filter((l) => l.status === 'planned' && daysTo(l.starts_at) > 0).slice(0, 4);
   const waiting = s.queue.length;
+  const wishes = s.lessons.filter(asked);
   const list = attention(s);
   const row = (l) =>
     html`<${LessonRow} key=${l.id} s=${s} l=${l} onOpen=${() => show({ id: l.id })} onFinish=${() => show({ id: l.id, mode: 'finish' })} />`;
@@ -374,6 +406,25 @@ export const Today = () => {
                     <span class="slot-who"><b>${lessonName(s, l)}</b></span>
                   </button>
                   <button type="button" class="btn sm" onClick=${() => show({ id: l.id, mode: 'finish' })}><${Icon} name="check" /><span>${t('Отметить', 'Белгілеу')}</span></button>
+                </li>
+              `,
+            )}
+          </ul>
+        </section>`
+        }
+        ${
+          wishes.length > 0 &&
+          html`<section aria-labelledby="wish-h">
+          <h2 class="h3 sub" id="wish-h">${t('Просят перенести урок', 'Сабақты ауыстыруды сұрайды')}</h2>
+          <ul class="list">
+            ${wishes.map(
+              (l) => html`
+                <li class="card glass ask" key=${l.id} data-wish=${l.id}>
+                  <button type="button" class="slot-main" onClick=${() => show({ id: l.id })}>
+                    <span class="slot-who"><b>${lessonName(s, l)}</b><small>${t('Не сможет: ', 'Келе алмайды: ')}${dayName(l.starts_at)}, ${time(l.starts_at)}</small></span>
+                  </button>
+                  ${l.people.find((p) => p.wishes.length).away_note && html`<p class="hint">${l.people.find((p) => p.wishes.length).away_note}</p>`}
+                  <${Wishes} s=${s} l=${l} />
                 </li>
               `,
             )}
@@ -435,6 +486,7 @@ export const Today = () => {
           </ul>
         </section>`
         }
+        <${News} s=${s} />
       </div>
     </div>
     ${dialog && html`<${LessonDialog} key=${dialog.id + dialog.mode} id=${dialog.id} mode=${dialog.mode} onClose=${() => show(null)} />`}
@@ -476,6 +528,73 @@ const Add = ({ s, day, onClose }) => {
   `;
 };
 
+/** Days without lessons: everything between two dates is cancelled at once, and the students read about it. */
+const Breaks = ({ s, onClose }) => {
+  const words = (first, last) =>
+    first && last
+      ? t(
+          `С ${dateShort(startOf(first))} по ${dateShort(startOf(last))} каникулы, уроков не будет. Читайте дома понемногу каждый день.`,
+          `${dateShort(startOf(first))} - ${dateShort(startOf(last))} аралығында демалыс, сабақ болмайды. Үйде күн сайын аздап оқыңыз.`,
+        )
+      : '';
+  /* a week from tomorrow, or from the end of the last break */
+  const start = Math.max(clock(), ...s.breaks.map((b) => startOf(b.last))) + DAY;
+  const first = dayOf(start);
+  const last = dayOf(start + 6 * DAY);
+  const form = useForm({ first, last, text: words(first, last) }, async (v, fail) => {
+    const out = await change('POST', '/breaks', v, { onError: fail });
+    if (!out) return;
+    toast(t(`Каникулы объявлены. Отменено уроков: ${out.cancelled}`, `Демалыс жарияланды. Болмайтын сабақ саны: ${out.cancelled}`));
+    onClose();
+  });
+  /* the announcement follows the dates until she writes her own */
+  const pick = (name) => (e) => {
+    const v = { ...form.v, [name]: e.target.value };
+    if (form.v.text === words(form.v.first, form.v.last)) form.set('text', words(v.first, v.last));
+    form.set(name, e.target.value);
+  };
+  const { first: from, last: to } = form.v;
+  const off = s.lessons.filter(
+    (l) => l.status === 'planned' && l.starts_at > clock() && dayOf(l.starts_at) >= from && dayOf(l.starts_at) <= to,
+  ).length;
+  return html`
+    <${Dialog} title=${t('Каникулы', 'Демалыс')} onClose=${onClose}>
+      ${
+        s.breaks.length > 0 &&
+        html`<ul class="history">
+        ${s.breaks.map(
+          (b) => html`
+            <li key=${b.id}>
+              <span class="history-text strong"><${Icon} name="sun" />${dateShort(startOf(b.first))} - ${dateShort(startOf(b.last))}</span>
+              <${Action}
+                class="link"
+                run=${async () => {
+                  const out = await change('DELETE', '/breaks/' + b.id);
+                  if (out)
+                    toast(
+                      t(`Каникул не будет. Вернулось уроков: ${out.returned}`, `Демалыс болмайды. Қайтарылған сабақ саны: ${out.returned}`),
+                    );
+                }}
+                >${t('Отменить', 'Болдырмау')}<//
+              >
+            </li>
+          `,
+        )}
+      </ul>`
+      }
+      <form class="form" onSubmit=${form.submit} novalidate>
+        <div class="two">
+          <${Input} form=${form} name="first" label=${t('Первый день', 'Бірінші күні')} type="date" min=${dayOf(clock())} onInput=${pick('first')} />
+          <${Input} form=${form} name="last" label=${t('Последний день', 'Соңғы күні')} type="date" min=${from} onInput=${pick('last')} />
+        </div>
+        <p class="note">${off ? t(`Отменится уроков: ${off}. С пакетов они не спишутся.`, `Болмайтын сабақ: ${off}. Олар пакеттен шегерілмейді.`) : t('В эти дни уроков нет.', 'Бұл күндері сабақ жоқ.')}</p>
+        <${Area} form=${form} name="text" label=${t('Объявление ученицам', 'Шәкірттерге хабарландыру')} optional=${true} maxlength="1000" />
+        <div class="actions end"><${Submit} form=${form}>${t('Объявить каникулы', 'Демалысты жариялау')}<//></div>
+      </form>
+    <//>
+  `;
+};
+
 export const Schedule = () => {
   const s = useApp();
   const [week, setWeek] = useState(() => mondayOf(clock()));
@@ -488,6 +607,9 @@ export const Schedule = () => {
   const today = dayOf(clock());
   return html`
     <${Head} title=${t('Расписание', 'Кесте')}>
+      <button type="button" class="btn glassy" disabled=${!active(s).length} onClick=${() => show({ breaks: true })}>
+        <${Icon} name="sun" /><span>${t('Каникулы', 'Демалыс')}</span>
+      </button>
       <button type="button" class="btn" disabled=${!active(s).length} onClick=${() => show({ add: days.some((d) => dayOf(d) === today) ? today : dayOf(week) })}>
         <${Icon} name="plus" /><span>${t('Урок', 'Сабақ')}</span>
       </button>
@@ -519,7 +641,7 @@ export const Schedule = () => {
                     ${l.status === 'done' && html`<${Icon} name="check" />`}
                     ${
                       (away || forgotten || l.status === 'cancelled') &&
-                      html`<small>${l.status === 'cancelled' ? t('отменён', 'болмайды') : away ? t('не сможет', 'келе алмайды') : t('отметьте', 'белгілеңіз')}</small>`
+                      html`<small>${l.status === 'cancelled' ? (l.holiday ? t('каникулы', 'демалыс') : t('отменён', 'болмайды')) : away ? t('не сможет', 'келе алмайды') : t('отметьте', 'белгілеңіз')}</small>`
                     }
                   </button>
                 </li>`;
@@ -530,6 +652,7 @@ export const Schedule = () => {
       })}
     </div>
     ${typeof dialog === 'string' && html`<${LessonDialog} key=${dialog} id=${dialog} onClose=${() => show(null)} />`}
+    ${dialog?.breaks && html`<${Breaks} s=${s} onClose=${() => show(null)} />`}
     ${dialog?.add && html`<${Add} s=${s} day=${dialog.add} onClose=${() => show(null)} />`}
   `;
 };

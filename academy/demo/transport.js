@@ -12,7 +12,7 @@ import { DAY, sha256 } from '../core/lib.js';
 import { transactions } from '../core/tx.js';
 
 const TOKEN = 'academy-demo-session';
-const VERSION = 2; // raised when the invented people or the tables change: old copies are started anew
+const VERSION = 3; // raised when the invented people or the tables change: old copies are started anew
 const FRESH = 2 * DAY; // an older copy is started anew too: its lessons and dates have all gone by
 
 /* Where a browser forbids storage even a look at it throws, and SQLite looks */
